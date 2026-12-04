@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+title: "ÇRS Soru Bankası: Çocuk ve Ergen Ruh Sağlığı için Etkileşimli Aktif Hatırlama ve Aralıklı Tekrar Platformu"
+message: "Bu yazılımı veya eğitim veri setini akademik çalışmalarda ya da eğitim programlarında kullanırsanız lütfen aşağıdaki şekilde atıf yapın."
+type: software
+authors:
+  - family-names: "Usta"
+    given-names: "Miraç Barış"
+    affiliation: "Ondokuz Mayıs Üniversitesi Tıp Fakültesi, Çocuk ve Ergen Ruh Sağlığı ve Hastalıkları Anabilim Dalı"
+version: "2.0.0"
+date-released: "2026-12-04"
+repository-code: "https://github.com/hypothermia15/crs-soru-bankasi"
+url: "https://miracbarisusta.com"
+license: "MIT"
+keywords:
+  - "child and adolescent psychiatry"
+  - "medical education"
+  - "active recall"
+  - "spaced repetition"
+  - "SM-2"
+  - "Turkish"

@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ÇRS Soru Bankası — Aktif Hatırlama ve Aralıklı Tekrar</title>
+  <meta name="description" content="Çocuk ve Ergen Ruh Sağlığı ve Hastalıkları için 60 pano ve 1.056 kaynaklı maddeden oluşan etkileşimli aktif hatırlama, kademe oyunu ve SM-2 aralıklı tekrar platformu." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,500;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#panolar" class="brand" id="brand-home">
+        <span class="brand-mark" aria-hidden="true">ÇRS</span>
+        <span class="brand-text">
+          <strong>ÇRS Soru Bankası</strong>
+          <small>Aktif Hatırlama · Aralıklı Tekrar</small>
+        </span>
+      </a>
+
+      <nav class="main-nav" aria-label="Ana menü">
+        <button class="nav-btn active" data-tab="boards">
+          <span>Panolar</span>
+          <span class="nav-pill" id="nav-boards-count">60</span>
+        </button>
+        <button class="nav-btn" data-tab="srs">
+          <span>Aralıklı Tekrar</span>
+          <span class="nav-pill nav-pill-alert" id="nav-due-count">0</span>
+        </button>
+        <button class="nav-btn" data-tab="atlas">
+          <span>Kaynaklı Atlas</span>
+          <span class="nav-pill" id="nav-items-count">1056</span>
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <div class="streak-chip" id="streak-chip" title="Ardışık çalışma günü">
+          <span class="streak-dot"></span>
+          <span id="streak-value">0 gün</span>
+        </div>
+        <button class="icon-btn" id="theme-toggle" title="Tema değiştir" aria-label="Tema değiştir">
+          <span id="theme-icon">☾</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content" id="app-root">
+    <!-- Loading state -->
+    <div class="loading-shell" id="loading-shell">
+      <div class="spinner"></div>
+      <p>1.056 kaynaklı madde yükleniyor…</p>
+    </div>
+
+    <!-- TAB 1: BOARDS GALLERY -->
+    <section class="tab-view hidden" id="view-boards">
+      <div class="hero-strip">
+        <div class="hero-copy">
+          <p class="eyebrow">Çocuk ve Ergen Ruh Sağlığı ve Hastalıkları · v2.0</p>
+          <h1>Klinik bilgiyi şıklardan değil, bellekten çağırın.</h1>
+          <p class="hero-sub">
+            4 temel konu, 9 klinik alan ve <strong>1.056 doğrulanmış kaynaklı madde</strong>. Her panoda
+            <em>İntörn</em> düzeyinden <em>Profesör</em> düzeyine kadar terimleri yazarak açın, kaçırdıklarınızı tek tıkla SM-2 tekrar kuyruğuna ekleyin.
+          </p>
+        </div>
+        <div class="hero-actions-card">
+          <button class="btn btn-primary btn-lg" id="btn-daily-board">
+            Günün Panosunu Aç
+          </button>
+          <button class="btn btn-secondary" id="btn-random-board">
+            Rastgele Pano Seç
+          </button>
+          <div class="mini-metrics">
+            <div>
+              <strong id="hero-mastered">0</strong>
+              <span>Açılan madde</span>
+            </div>
+            <div>
+              <strong id="hero-boards-started">0 / 60</strong>
+              <span>Çalışılan pano</span>
+            </div>
+            <div>
+              <strong id="hero-srs-due">0</strong>
+              <span>Bugün tekrar</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="filter-group" id="topic-pills" role="group" aria-label="Konu filtresi"></div>
+        <div class="filter-controls">
+          <select id="filter-domain" class="select-input" aria-label="Klinik alan">
+            <option value="all">Tüm klinik alanlar</option>
+          </select>
+          <select id="filter-status" class="select-input" aria-label="İlerleme durumu">
+            <option value="all">Tüm durumlar</option>
+            <option value="unstarted">Başlanmamış</option>
+            <option value="inprogress">Devam eden</option>
+            <option value="completed">Tamamlanan (%80+)</option>
+          </select>
+          <input type="search" id="filter-board-search" class="text-input" placeholder="Pano veya konu ara…" />
+        </div>
+      </div>
+
+      <div class="boards-grid" id="boards-grid"></div>
+    </section>
+
+    <!-- TAB 1B: ACTIVE BOARD PLAY VIEW -->
+    <section class="tab-view hidden" id="view-play">
+      <div class="play-topbar">
+        <button class="btn btn-ghost" id="btn-back-boards">← Tüm Panolar</button>
+        <div class="play-topbar-right">
+          <label class="timer-toggle" title="3 dakikalık süreli sınav modu">
+            <input type="checkbox" id="toggle-timer" />
+            <span>3 dk Süreli Mod</span>
+          </label>
+          <span class="timer-display hidden" id="timer-display">03:00</span>
+          <button class="btn btn-ghost btn-sm" id="btn-reset-board">Panoyu Sıfırla</button>
+        </div>
+      </div>
+
+      <div class="play-header-card">
+        <div class="play-badges">
+          <span class="badge badge-topic" id="play-topic-badge"></span>
+          <span class="badge badge-domain" id="play-domain-badge"></span>
+          <span class="badge badge-mono" id="play-id-badge"></span>
+        </div>
+        <h2 class="play-prompt" id="play-prompt"></h2>
+
+        <div class="play-progress-row">
+          <div class="progress-track">
+            <div class="progress-fill" id="play-progress-fill" style="width:0%"></div>
+          </div>
+          <div class="play-stats">
+            <span><strong id="play-found-count">0</strong> / <span id="play-total-count">0</span> madde</span>
+            <span class="sep">·</span>
+            <span><strong id="play-score">0</strong> / <span id="play-max-score">0</span> puan</span>
+            <span class="sep">·</span>
+            <span class="rank-earned" id="play-rank-badge">İntörn</span>
+          </div>
+        </div>
+
+        <form class="recall-form" id="recall-form" autocomplete="off">
+          <div class="recall-input-wrap">
+            <input
+              type="text"
+              id="recall-input"
+              class="recall-input"
+              placeholder="Aklınıza gelen bir ölçüt, kavram, ilaç, test veya yazarı yazıp Enter'a basın…"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="submit" class="btn btn-primary">Kontrol Et</button>
+          </div>
+          <div class="recall-toolbar">
+            <div class="feedback-line" id="recall-feedback" aria-live="polite">
+              Türkçe veya İngilizce eş anlamlılar kabul edilir. Odaklanmak için <kbd>/</kbd> tuşuna basabilirsiniz.
+            </div>
+            <div class="recall-tools">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-hint">İpucu Göster</button>
+              <button type="button" class="btn btn-outline-danger btn-sm" id="btn-reveal-all">Tümünü Aç &amp; Bitir</button>
+            </div>
+          </div>
+        </form>
+
+        <div class="finish-banner hidden" id="finish-banner">
+          <div class="finish-summary" id="finish-summary"></div>
+          <div class="finish-actions">
+            <button class="btn btn-primary btn-sm" id="btn-enqueue-missed">Kaçırılanları Tekrar Kuyruğuna Ekle</button>
+            <button class="btn btn-secondary btn-sm" id="btn-next-board">Sonraki Pano →</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="rank-legend" id="rank-legend"></div>
+      <div class="cards-board" id="cards-board"></div>
+    </section>
+
+    <!-- TAB 2: SM-2 SPACED REPETITION -->
+    <section class="tab-view hidden" id="view-srs">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">SM-2 Aralıklı Tekrar Motoru</p>
+          <h2>Kişisel Tekrar Oturumu</h2>
+          <p class="section-sub">
+            Panolarda kaçırdığınız veya aşağıdan seçtiğiniz maddeler bilimsel unutma eğrisine göre tekrar karşınıza gelir.
+          </p>
+        </div>
+        <div class="srs-kpi-row">
+          <div class="kpi-box">
+            <strong id="srs-kpi-due">0</strong>
+            <span>Bugün vadesi gelen</span>
+          </div>
+          <div class="kpi-box">
+            <strong id="srs-kpi-total">0</strong>
+            <span>Kuyruktaki toplam</span>
+          </div>
+          <div class="kpi-box">
+            <strong id="srs-kpi-mature">0</strong>
+            <span>Olgunlaşmış (≥14g)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="srs-builder-card">
+        <div class="srs-builder-head">
+          <strong>Kuyruğa Yeni Kart Ekle</strong>
+          <span class="muted">Konu, alan ve kademe seçerek hedefli tekrar destesi oluşturun</span>
+        </div>
+        <div class="srs-builder-controls">
+          <select id="srs-add-topic" class="select-input">
+            <option value="all">Tüm konular</option>
+          </select>
+          <select id="srs-add-domain" class="select-input">
+            <option value="all">Tüm alanlar</option>
+          </select>
+          <select id="srs-add-rank" class="select-input">
+            <option value="all">Tüm kademeler</option>
+            <option value="İntörn">İntörn</option>
+            <option value="Asistan">Asistan</option>
+            <option value="Uzman">Uzman</option>
+            <option value="Doçent">Doçent</option>
+            <option value="Profesör">Profesör</option>
+          </select>
+          <select id="srs-add-count" class="select-input">
+            <option value="10">10 yeni kart</option>
+            <option value="20" selected>20 yeni kart</option>
+            <option value="40">40 yeni kart</option>
+          </select>
+          <button class="btn btn-primary" id="btn-srs-add-batch">Kuyruğa Ekle</button>
+        </div>
+        <div class="srs-builder-msg" id="srs-builder-msg"></div>
+      </div>
+
+      <div id="srs-stage" class="srs-stage"></div>
+    </section>
+
+    <!-- TAB 3: SEARCHABLE REFERENCE ATLAS & ANALYTICS -->
+    <section class="tab-view hidden" id="view-atlas">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Doğrulanmış Literatür Havuzu</p>
+          <h2>Kaynaklı Atlas &amp; İlerleme Analizi</h2>
+          <p class="section-sub">
+            1.056 maddenin tamamında yanıt, eş anlamlılar, birebir literatür alıntısı ve DOI/PMID bağlantısıyla arama yapın.
+          </p>
+        </div>
+        <div class="backup-actions">
+          <button class="btn btn-secondary btn-sm" id="btn-export-json">Yedek İndir (JSON)</button>
+          <label class="btn btn-secondary btn-sm file-btn">
+            Yedek Yükle
+            <input type="file" id="input-import-json" accept=".json,application/json" hidden />
+          </label>
+          <button class="btn btn-outline-danger btn-sm" id="btn-clear-all">İlerlemeyi Sıfırla</button>
+        </div>
+      </div>
+
+      <div class="analytics-grid" id="analytics-grid"></div>
+
+      <div class="filter-bar">
+        <div class="filter-controls atlas-filters">
+          <input type="search" id="atlas-search" class="text-input atlas-search" placeholder="Yanıt, soru, alıntı, yazar veya DOI/PMID ara… (ör. lityum, Kanner, FMR1, ADOS)" />
+          <select id="atlas-topic" class="select-input"><option value="all">Tüm konular</option></select>
+          <select id="atlas-domain" class="select-input"><option value="all">Tüm alanlar</option></select>
+          <select id="atlas-rank" class="select-input">
+            <option value="all">Tüm kademeler</option>
+            <option value="İntörn">İntörn</option>
+            <option value="Asistan">Asistan</option>
+            <option value="Uzman">Uzman</option>
+            <option value="Doçent">Doçent</option>
+            <option value="Profesör">Profesör</option>
+          </select>
+          <select id="atlas-source-type" class="select-input"><option value="all">Tüm kaynak türleri</option></select>
+        </div>
+        <div class="atlas-count-line" id="atlas-count-line"></div>
+      </div>
+
+      <div class="atlas-list" id="atlas-list"></div>
+      <div class="atlas-more-wrap">
+        <button class="btn btn-secondary hidden" id="btn-atlas-more">Daha Fazla Göster</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- EVIDENCE & CITATION MODAL -->
+  <div class="modal-backdrop hidden" id="evidence-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-badges" id="modal-badges"></div>
+        <button class="icon-btn" id="modal-close" aria-label="Kapat">✕</button>
+      </div>
+      <h3 class="modal-title" id="modal-title"></h3>
+      <p class="modal-question" id="modal-question"></p>
+
+      <div class="modal-block" id="modal-aliases-block">
+        <span class="block-label">Kabul Edilen Eş Anlamlılar / Yazımlar</span>
+        <div class="alias-chips" id="modal-aliases"></div>
+      </div>
+
+      <div class="modal-block">
+        <span class="block-label">Birebir Literatür Alıntısı</span>
+        <blockquote class="evidence-quote" id="modal-quote"></blockquote>
+      </div>
+
+      <div class="modal-block">
+        <span class="block-label">Kaynakça</span>
+        <p class="citation-text" id="modal-citation"></p>
+        <div class="citation-meta">
+          <span class="badge badge-mono" id="modal-doi"></span>
+          <span class="badge" id="modal-source-type"></span>
+          <a href="#" target="_blank" rel="noopener noreferrer" class="source-link" id="modal-url">Kaynağı Aç ↗</a>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" id="modal-srs-toggle"></button>
+        <button class="btn btn-primary btn-sm" id="modal-done-btn">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast-region" id="toast-region" aria-live="polite"></div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>ÇRS Soru Bankası</strong> — Doç. Dr. Miraç Barış Usta (<a href="https://github.com/hypothermia15" target="_blank" rel="noopener noreferrer">hypothermia15</a>)
+      </div>
+      <p class="disclaimer">
+        Bu araç tıp öğrencileri, çocuk ve ergen psikiyatrisi asistanları ve hekimler için <strong>eğitim ve öz-değerlendirme</strong> amacıyla hazırlanmıştır; klinik tanı veya tedavi kararlarının yerine geçmez. Tüm ilerleme verileri yalnızca kendi tarayıcınızda (<code>localStorage</code>) saklanır.
+      </p>
+    </div>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
