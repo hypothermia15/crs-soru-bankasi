@@ -18,9 +18,9 @@ const dataPath = path.join(__dirname, "..", "data", "questions.json");
 const data = JSON.parse(fs.readFileSync(dataPath, "utf-8"));
 
 console.log(`Loaded ${data.meta.boardCount} boards, ${data.meta.itemCount} items`);
-assert.equal(data.meta.boardCount, 180);
-assert.equal(data.meta.itemCount, 2816);
-assert.equal(data.meta.topics.length, 16);
+assert.equal(data.meta.boardCount, 220);
+assert.equal(data.meta.itemCount, 3296);
+assert.equal(data.meta.topics.length, 20);
 
 // 1. Turkish normalization tests
 assert.equal(normalizeText("İntörn / ŞİDDETLİ ÖĞRENME (Çocuk)"), "intorn siddetli ogrenme cocuk");
@@ -119,6 +119,25 @@ for (const [bid, query] of [
   ["terapi_ebm-4", "PCIT"],
   ["terapi_ebm-8", "NNT"],
   ["terapi_ebm-8", "SnNout"],
+  ["norobiyoloji-1", "DMN"],
+  ["norobiyoloji-3", "kompleman C4A"],
+  ["norobiyoloji-6", "extreme delta brush"],
+  ["norobiyoloji-7", "Kayser-Fleischer"],
+  ["norobiyoloji-8", "Landau-Kleffner"],
+  ["ergen_kimlik-1", "moratoryum"],
+  ["ergen_kimlik-2", "engellenmiş aidiyet"],
+  ["ergen_kimlik-4", "trikobezuar"],
+  ["ergen_kimlik-5", "uzamış yas"],
+  ["ergen_kimlik-7", "selektif mutizm"],
+  ["ergen_kimlik-9", "Bak Dinle Bağ Kur"],
+  ["pediatrik_kl-2", "Hoover belirtisi"],
+  ["pediatrik_kl-3", "diabulimia"],
+  ["pediatrik_kl-6", "hipoaktif deliryum"],
+  ["pediatrik_kl-8", "LOT kuralı"],
+  ["klinik_vaka-1", "sınıfın en küçüğü"],
+  ["klinik_vaka-7", "düğme pil"],
+  ["klinik_vaka-9", "Ebstein anomalisi"],
+  ["klinik_vaka-10", "4 hafta"],
 ]) {
   const brd = data.boards.find((b) => b.id === bid);
   assert.ok(brd, `${bid} board must exist`);
@@ -282,4 +301,4 @@ assert.equal(getAcademicTitle(0, 500, 0, 18).title, "İntörn");
 assert.equal(getAcademicTitle(450, 500, 17, 18).title, "Profesör");
 assert.deepEqual(getLeechSrsIds({ srs: { a: { lapses: 1 }, b: { lapses: 3 }, c: { lapses: 2 } } }), ["b", "c"]);
 
-console.log(`ALL TESTS PASSED (${data.meta.itemCount}/${data.meta.itemCount} self-match + 16 modules + spoiler-safe hints + batch parser + SM-2)!`);
+console.log(`ALL TESTS PASSED (${data.meta.itemCount}/${data.meta.itemCount} self-match + 20 modules + spoiler-safe hints + batch parser + SM-2)!`);

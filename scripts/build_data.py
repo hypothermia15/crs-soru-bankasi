@@ -132,6 +132,30 @@ TOPIC_META = {
         "title": "Psikoterapiler, Görüşme Sanatı, Değerlendirme ve Kanıta Dayalı ÇRS",
         "accent": "#9333ea",
     },
+    "norobiyoloji": {
+        "slug": "norobiyoloji",
+        "short": "Nörobilim & Genetik",
+        "title": "Gelişimsel Nörobilim, Nörogenetik ve Nöroimmünoloji",
+        "accent": "#4f46e5",
+    },
+    "ergen_kimlik": {
+        "slug": "ergen_kimlik",
+        "short": "Ergenlik, NSSI & Spektrum",
+        "title": "Ergenlik, NSSI, Kişilik Gelişimi ve OKB Spektrumu",
+        "accent": "#db2777",
+    },
+    "pediatrik_kl": {
+        "slug": "pediatrik_kl",
+        "short": "Pediatrik K-L & Somatik",
+        "title": "Pediatrik Konsültasyon-Liyezon ve Kronik Tıbbi Hastalıklar",
+        "accent": "#0e7490",
+    },
+    "klinik_vaka": {
+        "slug": "klinik_vaka",
+        "short": "Klinik Vinyet & Ayırıcı",
+        "title": "Entegre Klinik Vinyetler ve Ayırıcı Tanı Matrisleri",
+        "accent": "#b91c1c",
+    },
 }
 
 SOURCE_TYPE_MAP = {
@@ -293,7 +317,7 @@ def build():
 
     payload = {
         "meta": {
-            "version": "5.0",
+            "version": "6.0",
             "boardCount": len(board_list),
             "itemCount": total_items,
             "topics": topics_out,

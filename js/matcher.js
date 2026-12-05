@@ -52,6 +52,7 @@ const STRUCTURAL_WORDS = new Set([
 const SHORT_TURKISH_ROOTS = new Set([
   "yas", "gun", "tik", "dil", "goz", "kan", "kas", "ses", "doz", "gen", "kod", "cyp", "tsh", "ekg", "eeg", "mrg", "ekt", "bdt", "dbt", "fbt", "okb", "osb", "yab", "nms", "dup", "cos", "chr", "lai", "vki", "bmi", "odd", "ocd", "asd", "gad", "sld", "cbt", "ect", "rem",
   "nac", "cim", "bep", "ram", "tck", "tmk", "pdi", "cdi", "nnt", "nnh", "ppv", "npv", "wmi", "psi", "vci", "aai", "abc", "cpp", "ipt", "pmt", "mbc",
+  "dmn", "cen", "acc", "ofc", "ltp", "ltd", "pnn", "prs", "cnv", "cma", "wes", "otc", "pku", "jme", "tle", "rls", "bdd", "hrt", "pgd", "ied", "igd", "dcd", "rad", "cfi", "piy", "pfa",
 ]);
 
 const UNIT_WORDS = new Set([
@@ -370,6 +371,9 @@ function addDurationEquivalents(rawSet, text) {
   if (/\bbakima veren odakli yapay\b/.test(toks) || /\bfdia\b/.test(toks)) rawSet.add("munchausen");
   if (/\bguvenlik plani\b/.test(toks)) rawSet.add("safety plan");
   if (/\bmotivasyonel gorusme\b/.test(toks)) rawSet.add("motivational interviewing");
+  if (/\bsinirda kisilik\b/.test(toks) || /\bkbkb\b/.test(toks)) rawSet.add("borderline");
+  if (/\bsecici konusmazlik\b/.test(toks)) rawSet.add("selektif mutizm");
+  if (/\bgelisimsel koordinasyon\b/.test(toks)) rawSet.add("dispraksi");
 }
 
 export function extractCandidates(item) {

@@ -28,12 +28,16 @@ const TOPIC_COLORS = {
   davranim: "#047857",
   dehb: "#0284c7",
   dep: "#be123c",
+  ergen_kimlik: "#db2777",
   etik_adli: "#475569",
   gelisim: "#0d9488",
   kaygi: "#7c3aed",
   kl_uyku: "#0891b2",
+  klinik_vaka: "#b91c1c",
+  norobiyoloji: "#4f46e5",
   oob: "#1d4ed8",
   osb: "#b45309",
+  pediatrik_kl: "#0e7490",
   psikofarma: "#2563eb",
   psikoz: "#4338ca",
   terapi_ebm: "#9333ea",
@@ -43,17 +47,17 @@ const TOPIC_COLORS = {
 };
 
 const MODULE_CLUSTERS = {
-  neuro: new Set(["gelisim", "osb", "dehb", "oob", "zy"]),
-  mood: new Set(["bp", "dep", "kaygi", "psikoz"]),
-  clinical: new Set(["travma", "davranim", "yeme", "kl_uyku"]),
-  practice: new Set(["psikofarma", "terapi_ebm", "etik_adli"]),
+  neuro: new Set(["gelisim", "norobiyoloji", "osb", "dehb", "oob", "zy"]),
+  mood: new Set(["bp", "dep", "kaygi", "psikoz", "ergen_kimlik"]),
+  clinical: new Set(["travma", "davranim", "yeme", "kl_uyku", "pediatrik_kl"]),
+  practice: new Set(["psikofarma", "terapi_ebm", "etik_adli", "klinik_vaka"]),
 };
 
 const CLUSTER_NAMES = {
-  neuro: "Nörogelişimsel & Bebeklik",
-  mood: "Duygudurum, Kaygı & Psikoz",
+  neuro: "Nörogelişim, Bebeklik & Nörobilim",
+  mood: "Duygudurum, Kaygı, Psikoz & Ergen",
   clinical: "Travma, Davranım, Yeme & K-L",
-  practice: "Farmakoloji, Terapi & Adli/Etik",
+  practice: "Farmakoloji, Terapi, Adli & Vinyet",
 };
 
 const PRE_LAUNCH_DEADLINE = Date.parse("2026-12-12T00:00:00+03:00");
@@ -103,6 +107,7 @@ function findEcosystemBridges(item, board) {
 
   if (
     board.topicSlug === "kl_uyku" ||
+    board.topicSlug === "pediatrik_kl" ||
     /\b(deliryum|konsultasyon|ameliyat|perioperatif|qtc|serotonin sendrom|noroleptik malign|nms|katatoni|anestezi|pediatrik|toksikoloji|antidot)\b/.test(
       text
     )
@@ -113,6 +118,43 @@ function findEcosystemBridges(item, board) {
       "Perioperatif psikotrop & K-L yönetimi",
       "ameliyat-sabahi",
       "ameliyat-sabahi"
+    );
+  }
+
+  if (board.topicSlug === "norobiyoloji") {
+    add(
+      "neurarium",
+      "neurarium (3B Beyin & Reseptör)",
+      "Devreler, reseptörler ve Türkçe turlar",
+      "neurarium",
+      null
+    );
+    add(
+      "sapolsky",
+      "Davranışın Biyolojisi",
+      "Sapolsky dersleri · HPA ekseni, genetik & stres",
+      "davranisin-biyolojisi",
+      "davranisin-biyolojisi"
+    );
+  }
+
+  if (board.topicSlug === "ergen_kimlik" && /\b(oyun|dijital|ekran|sosyal medya|algoritma|loot box|fomo|siber)\b/.test(text)) {
+    add(
+      "brainrot",
+      "Brain Rot mu? Dijital Gençlik",
+      "Oyun, kısa video, Aile Medya Planı & mevzuat",
+      "brain-rot-mu",
+      "brain-rot-mu"
+    );
+  }
+
+  if (board.topicSlug === "klinik_vaka") {
+    add(
+      "kendinitest",
+      "Kendini Test Et (1.500 Soru)",
+      "Konu aramalı pratik & klinik ayırıcı testler",
+      "kendini-test-et",
+      "kendini-test-et"
     );
   }
 
@@ -461,8 +503,8 @@ function updateGlobalCounters() {
     }
     for (const id of lList) allOpened.add(id);
   }
-  const totalItems = DATA?.meta?.itemCount || 2816;
-  const totalBoards = DATA?.meta?.boardCount || 180;
+  const totalItems = DATA?.meta?.itemCount || 3296;
+  const totalBoards = DATA?.meta?.boardCount || 220;
   const pct = totalItems > 0 ? Math.round((allOpened.size / totalItems) * 100) : 0;
 
   if ($("hero-mastered")) {
@@ -799,6 +841,33 @@ function renderDomainPills() {
   host.innerHTML = html;
 }
 
+function isFavoriteBoard(boardId) {
+  return Array.isArray(STATE.favoriteBoards) && STATE.favoriteBoards.includes(boardId);
+}
+
+function toggleFavoriteBoard(boardId) {
+  if (!boardId) return false;
+  if (!Array.isArray(STATE.favoriteBoards)) STATE.favoriteBoards = [];
+  const idx = STATE.favoriteBoards.indexOf(boardId);
+  let added = false;
+  if (idx >= 0) {
+    STATE.favoriteBoards.splice(idx, 1);
+  } else {
+    STATE.favoriteBoards.push(boardId);
+    added = true;
+  }
+  saveState(STATE);
+  return added;
+}
+
+function syncFavPlayBtn() {
+  const btn = $("btn-fav-board");
+  if (!btn || !PLAY.boardId) return;
+  const fav = isFavoriteBoard(PLAY.boardId);
+  btn.classList.toggle("is-fav", fav);
+  btn.textContent = fav ? "★ Favoride" : "☆ Favori";
+}
+
 function syncBoardControlsUI() {
   const qVal = BOARD_FILTERS.q || "";
   if ($("filter-board-search") && $("filter-board-search").value !== qVal) {
@@ -813,6 +882,12 @@ function syncBoardControlsUI() {
   if ($("filter-domain")) $("filter-domain").value = BOARD_FILTERS.domain;
   if ($("filter-status")) $("filter-status").value = BOARD_FILTERS.status;
   if ($("filter-sort")) $("filter-sort").value = BOARD_FILTERS.sort || "curriculum";
+
+  const favCount = Array.isArray(STATE.favoriteBoards) ? STATE.favoriteBoards.length : 0;
+  const favSeg = $("status-seg-fav");
+  if (favSeg) {
+    favSeg.textContent = favCount > 0 ? `★ Favori (${favCount})` : "★ Favori";
+  }
 
   document.querySelectorAll("[data-status-val]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.statusVal === BOARD_FILTERS.status);
@@ -847,6 +922,7 @@ function getFilteredSortedBoards() {
     if (BOARD_FILTERS.status === "unstarted" && st.done > 0) return false;
     if (BOARD_FILTERS.status === "inprogress" && (st.done === 0 || ratio >= 0.8)) return false;
     if (BOARD_FILTERS.status === "completed" && ratio < 0.8) return false;
+    if (BOARD_FILTERS.status === "favorites" && !isFavoriteBoard(b.id)) return false;
 
     if (qTokens.length > 0) {
       const idx = BOARD_SEARCH_INDEX.get(b.id);
@@ -895,6 +971,8 @@ function getFilteredSortedBoards() {
 function renderBoardCardHtml(b, st, itemHits = 0) {
   const color = TOPIC_COLORS[b.topicSlug] || "#0f766e";
   const isCompleted = b.itemCount > 0 && st.done / b.itemCount >= 0.8;
+  const isFav = isFavoriteBoard(b.id);
+  const favSpan = `<span class="board-fav-toggle${isFav ? " is-fav" : ""}" data-fav-board="${esc(b.id)}" role="button" tabindex="0" title="${isFav ? "Favorilerden çıkar" : "Favori çalışma listeme ekle"}">${isFav ? "★" : "☆"}</span>`;
   const statusPill = isCompleted
     ? `<span class="board-state-pill done">✓ %${st.pct}</span>`
     : st.done > 0
@@ -921,7 +999,7 @@ function renderBoardCardHtml(b, st, itemHits = 0) {
             <span class="badge badge-topic" style="background:${color}">${esc(b.topicShort)}</span>
             <span class="badge badge-domain">${esc(b.alan)}</span>
           </div>
-          ${statusPill}
+          <span class="board-top-right">${favSpan}${statusPill}</span>
         </div>
         <p class="board-card-q">${esc(b.soru)}</p>
         ${searchBadge}
@@ -989,7 +1067,7 @@ function renderBoardsResultsBar(list) {
     chips.push(`<button type="button" class="active-filter-chip" data-clear-filter="domain">${esc(BOARD_FILTERS.domain)} ✕</button>`);
   }
   if (BOARD_FILTERS.status !== "all") {
-    const stNames = { unstarted: "Yeni", inprogress: "Devam eden", completed: "Tamamlanan" };
+    const stNames = { unstarted: "Yeni", inprogress: "Devam eden", completed: "Tamamlanan", favorites: "★ Favoriler" };
     chips.push(`<button type="button" class="active-filter-chip" data-clear-filter="status">${esc(stNames[BOARD_FILTERS.status] || BOARD_FILTERS.status)} ✕</button>`);
   }
   if ((BOARD_FILTERS.q || "").trim()) {
@@ -1272,6 +1350,7 @@ function openBoard(boardId, opts = {}) {
 
   renderRankLegend(board);
   updatePlayStepper(board);
+  syncFavPlayBtn();
   renderPlayState();
 
   if (!isExam && PLAY.timerEnabled) startTimer();
@@ -1480,7 +1559,8 @@ function renderPlayState() {
       } else if (isMissed) {
         footHtml = `<div class="slot-foot"><span>Kaçırıldı · Kaynak ↗</span>${srsBtnHtml}</div>`;
       } else if (isStudyPreview) {
-        footHtml = `<div class="slot-foot"><span>👁 Ön izleme · Tam Kaynak ↗</span>${srsBtnHtml}</div>`;
+        const quickLearnHtml = `<button type="button" class="slot-learn-btn" data-learn-card="${esc(it.id)}" title="Bu maddeyi öğrendiğinizi işaretleyin">✓ Öğrendim</button>`;
+        footHtml = `<div class="slot-foot"><span>Kaynak ↗</span><span class="slot-actions">${quickLearnHtml}${srsBtnHtml}</span></div>`;
       } else if (isSeminarHidden) {
         footHtml = `<div class="slot-foot"><span>${esc(it.kaynakTuru)}</span><span class="seminar-tap-hint">Tıkla &amp; Aç</span></div>`;
       } else {
@@ -2223,9 +2303,9 @@ function renderSrsForecast() {
     <div class="srs-quick-presets">
       <span>Hızlı Deste:</span>
       <button type="button" class="btn btn-secondary btn-sm" data-srs-preset="asistan">+ 10 Asistan Temel</button>
-      <button type="button" class="btn btn-secondary btn-sm" data-srs-preset="farmako">+ 10 Psikofarmakoloji &amp; Acil</button>
-      <button type="button" class="btn btn-secondary btn-sm" data-srs-preset="yeni">+ 10 Gelişim, Terapi &amp; Adli</button>
-      <button type="button" class="btn btn-secondary btn-sm" data-srs-preset="uzman">+ 10 Uzman / Doçent</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-srs-preset="vinyet">+ 10 Klinik Vinyet &amp; Ayırıcı</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-srs-preset="farmako">+ 10 Psikofarmakoloji &amp; K-L</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-srs-preset="yeni">+ 10 Nörobilim &amp; Ergen</button>
     </div>
   `;
   host.querySelectorAll("[data-srs-preset]").forEach((btn) => {
@@ -2234,14 +2314,14 @@ function renderSrsForecast() {
 }
 
 function handleSrsPreset(kind) {
-  const newModules = new Set(["gelisim", "etik_adli", "terapi_ebm"]);
+  const newModules = new Set(["norobiyoloji", "ergen_kimlik", "gelisim"]);
   const pool = [];
   for (const b of DATA.boards) {
     for (const it of b.items) {
       if (STATE.srs[it.id]) continue;
       if (kind === "asistan" && (it.kademe === "İntörn" || it.kademe === "Asistan")) pool.push(it.id);
-      else if (kind === "farmako" && (b.topicSlug === "psikofarma" || /tedavi|farmak|ilaç/i.test(`${b.alan} ${b.soru}`))) pool.push(it.id);
-      else if (kind === "uzman" && (it.kademe === "Uzman" || it.kademe === "Doçent")) pool.push(it.id);
+      else if (kind === "vinyet" && (b.topicSlug === "klinik_vaka" || b.alan === "Ayırıcı tanı")) pool.push(it.id);
+      else if (kind === "farmako" && (b.topicSlug === "psikofarma" || b.topicSlug === "pediatrik_kl" || /tedavi|farmak|ilaç/i.test(`${b.alan} ${b.soru}`))) pool.push(it.id);
       else if (kind === "yeni" && newModules.has(b.topicSlug)) pool.push(it.id);
     }
   }
@@ -2893,7 +2973,7 @@ async function init() {
   }
 
   try {
-    const resp = await fetch("data/questions.json?v=5");
+    const resp = await fetch("data/questions.json?v=6");
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     DATA = await resp.json();
   } catch (err) {
@@ -3123,6 +3203,15 @@ function bindEvents() {
     });
   }
   $("boards-grid").addEventListener("click", (e) => {
+    const favToggle = e.target.closest("[data-fav-board]");
+    if (favToggle) {
+      e.preventDefault();
+      e.stopPropagation();
+      const added = toggleFavoriteBoard(favToggle.dataset.favBoard);
+      toast(added ? "★ Pano favori çalışma listenize eklendi." : "Pano favorilerden çıkarıldı.");
+      renderBoardsGallery();
+      return;
+    }
     const toggleMod = e.target.closest("[data-toggle-mod]");
     if (toggleMod) {
       const slug = toggleMod.dataset.toggleMod;
@@ -3175,16 +3264,16 @@ function bindEvents() {
     renderExamSetup();
   });
   $("btn-exam-topics-neuro").addEventListener("click", () => {
-    EXAM.selectedTopics = new Set(["gelisim", "dehb", "osb", "oob", "zy"]);
+    EXAM.selectedTopics = new Set(["gelisim", "norobiyoloji", "dehb", "osb", "oob", "zy"]);
     renderExamSetup();
   });
   $("btn-exam-topics-mood").addEventListener("click", () => {
-    EXAM.selectedTopics = new Set(["bp", "dep", "kaygi", "psikoz"]);
+    EXAM.selectedTopics = new Set(["bp", "dep", "kaygi", "psikoz", "ergen_kimlik"]);
     renderExamSetup();
   });
   if ($("btn-exam-topics-practice")) {
     $("btn-exam-topics-practice").addEventListener("click", () => {
-      EXAM.selectedTopics = new Set(["psikofarma", "terapi_ebm", "etik_adli"]);
+      EXAM.selectedTopics = new Set(["psikofarma", "terapi_ebm", "etik_adli", "klinik_vaka"]);
       renderExamSetup();
     });
   }
@@ -3308,6 +3397,14 @@ function bindEvents() {
   $("btn-next-board").addEventListener("click", () => stepAdjacentBoard(1));
   if ($("btn-prev-board")) $("btn-prev-board").addEventListener("click", () => stepAdjacentBoard(-1));
   if ($("btn-top-next-board")) $("btn-top-next-board").addEventListener("click", () => stepAdjacentBoard(1));
+  if ($("btn-fav-board")) {
+    $("btn-fav-board").addEventListener("click", () => {
+      if (!PLAY.boardId) return;
+      const added = toggleFavoriteBoard(PLAY.boardId);
+      syncFavPlayBtn();
+      toast(added ? "★ Pano favori çalışma listenize eklendi." : "Pano favorilerden çıkarıldı.");
+    });
+  }
 
   $("rank-legend").addEventListener("click", (e) => {
     const capBtn = e.target.closest("[data-rank-cap]");

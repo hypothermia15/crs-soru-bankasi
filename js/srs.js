@@ -27,6 +27,7 @@ function defaultState() {
     boardViewMode: "grouped",
     boardSort: "curriculum",
     collapsedModules: {},
+    favoriteBoards: [],
     boardProgress: {}, // { [boardId]: { foundIds: [], bestScore: 0, bestFound: 0, completed: false, lastPlayed: ISO } }
     srs: {},           // { [itemId]: { ease: 2.5, interval: 0, reps: 0, lapses: 0, due: 'YYYY-MM-DD', lastReviewed: ISO } }
     examHistory: [],   // [{ date, boardCount, totalFound, totalItems, score, maxPoints, rankTitle, topicLabel }]
@@ -55,6 +56,7 @@ export function loadState() {
         dailyLog: (parsed.stats && parsed.stats.dailyLog) || {},
       },
       boardProgress: parsed.boardProgress || {},
+      favoriteBoards: Array.isArray(parsed.favoriteBoards) ? parsed.favoriteBoards : [],
       srs: parsed.srs || {},
       examHistory: Array.isArray(parsed.examHistory) ? parsed.examHistory : [],
     };
@@ -227,6 +229,7 @@ export function parseImportedProgress(text) {
       dailyLog: (candidate.stats && candidate.stats.dailyLog) || {},
     },
     boardProgress: candidate.boardProgress || {},
+    favoriteBoards: Array.isArray(candidate.favoriteBoards) ? candidate.favoriteBoards : [],
     srs: candidate.srs || {},
     examHistory: Array.isArray(candidate.examHistory) ? candidate.examHistory : [],
   };
