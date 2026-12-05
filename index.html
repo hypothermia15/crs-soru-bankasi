@@ -27,7 +27,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,500;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=7" />
+  <link rel="stylesheet" href="css/styles.css?v=10" />
 </head>
 <body>
   <header class="site-header">
@@ -86,70 +86,118 @@
 
     <!-- TAB 1: BOARDS GALLERY -->
     <section class="tab-view hidden" id="view-boards">
-      <div class="hero-strip">
-        <div class="hero-copy">
+      <div class="hero-strip" id="boards-hero">
+        <div class="hero-top-bar">
           <p class="eyebrow">Çocuk ve Ergen Ruh Sağlığı ve Hastalıkları · Doç. Dr. Miraç Barış Usta</p>
-          <h1>Klinik bilgiyi şıklardan değil, bellekten çağırın.</h1>
-          <p class="hero-sub">
-            ÇRS çekirdek müfredatını kapsayan <strong>12 klinik modülde</strong> toplam <strong>140 pano</strong>, <strong>9 alan</strong> ve <strong>2.336 doğrulanmış DOI/PMID kaynaklı madde</strong>.
-            Virgülle çoklu yanıt yazın, 3 aşamalı güvenli ipuçlarını açın, <strong>Uzmanlık Denemesi</strong> veya <strong>Asistan Semineri Modu</strong> ile çalışın; çevrimdışı PWA ve Anki dışa aktarımıyla her yerde kullanın.
-          </p>
-          <div class="hero-cta-row">
-            <button type="button" class="btn btn-primary btn-lg" id="btn-daily-board">Günün Panosunu Aç</button>
-            <button type="button" class="btn btn-secondary btn-lg" id="btn-start-exam-cta">Uzmanlık Denemesi</button>
-            <button type="button" class="btn btn-ghost btn-lg" id="btn-random-board">Rastgele Pano</button>
-          </div>
-          <div class="hero-metrics-bar">
-            <div class="hero-ring-wrap" id="hero-mastery-ring" aria-hidden="true"></div>
-            <div class="mini-metrics">
-              <div>
-                <strong id="hero-mastered">0</strong>
-                <span>Açılan madde</span>
-              </div>
-              <div>
-                <strong id="hero-boards-started">0 / 140</strong>
-                <span>Çalışılan pano</span>
-              </div>
-              <div>
-                <strong id="hero-today-goal">0 / 20</strong>
-                <span>Bugünkü hedef</span>
-              </div>
-              <div>
-                <strong id="hero-srs-due">0</strong>
-                <span>Bugün tekrar</span>
-              </div>
+          <button type="button" class="hero-collapse-btn" id="btn-toggle-hero" aria-expanded="true" title="Tanıtım alanını daralt veya genişlet">Özeti Daralt ▲</button>
+        </div>
+
+        <div class="hero-Collapsible" id="hero-collapsible">
+          <div class="hero-copy">
+            <h1>Klinik bilgiyi şıklardan değil, bellekten çağırın.</h1>
+            <p class="hero-sub">
+              <strong>12 çekirdek modülde</strong> <strong>140 klinik pano</strong> ve <strong>2.336 DOI/PMID kaynaklı madde</strong>.
+              Kısa kök veya kısaltmalarla yanıtlayın, takıldığınız kartı tek tıkla <strong>Öğren</strong> ile açın ve SM-2 aralıklı tekrarla kalıcılaştırın.
+            </p>
+            <div class="quick-resume-grid" id="quick-resume-strip" aria-label="Hızlı başlangıç kartları"></div>
+            <div class="hero-cta-row">
+              <button type="button" class="btn btn-primary" id="btn-start-exam-cta">⏱ Uzmanlık Denemesi</button>
+              <button type="button" class="btn btn-secondary" id="btn-random-board">🎲 Rastgele Pano Aç</button>
+              <button type="button" class="btn btn-ghost" id="btn-daily-board">☀ Günün Panosu Kısayolu</button>
             </div>
           </div>
+          <figure class="hero-plate">
+            <img src="assets/img/kapak-levha.jpg?v=2" alt="Açık klinik başvuru kitabı, kum saati ve aralıklı tekrar eğrisi boyunca yükselen bilgi kartları suluboya kapak levhası" width="1200" height="675" loading="eager" />
+            <figcaption>12 çekirdek modül · 140 pano · 2.336 birebir alıntılı &amp; DOI/PMID kaynaklı madde</figcaption>
+          </figure>
         </div>
-        <figure class="hero-plate">
-          <img src="assets/img/kapak-levha.jpg?v=2" alt="Açık klinik başvuru kitabı, kum saati ve aralıklı tekrar eğrisi boyunca yükselen bilgi kartları suluboya kapak levhası" width="1200" height="675" loading="eager" />
-          <figcaption>12 çekirdek modül · 140 pano · 2.336 birebir alıntılı &amp; DOI/PMID kaynaklı madde</figcaption>
-        </figure>
 
-        <div class="hero-scope-wrap">
-          <div class="hero-scope-head">
-            <span class="scope-title">Mevcut 12 Çekirdek ÇRS Modülü (v4.0) — süzmek için bir modüle tıklayın</span>
-            <span class="scope-note">9 klinik alan: Tanı · Klinik görünüm · Etiyoloji · Ayırıcı tanı · Eş tanı · Değerlendirme · Tedavi · Gidiş · Tarihçe</span>
+        <div class="hero-metrics-bar">
+          <div class="hero-ring-wrap" id="hero-mastery-ring" aria-hidden="true"></div>
+          <div class="mini-metrics">
+            <button type="button" class="metric-tile" id="metric-open-atlas" title="Kaynaklı Atlas ve analiz görünümünü aç">
+              <strong id="hero-mastered">0</strong>
+              <span>Açılan madde ↗</span>
+            </button>
+            <button type="button" class="metric-tile" id="metric-filter-started" title="Çalışmaya başladığınız panoları süz">
+              <strong id="hero-boards-started">0 / 140</strong>
+              <span>Çalışılan pano</span>
+            </button>
+            <button type="button" class="metric-tile" id="metric-cycle-goal" title="Günlük çalışma hedefini değiştirmek için tıklayın (10 / 20 / 30 / 50)">
+              <strong id="hero-today-goal">0 / 20</strong>
+              <span>Günlük hedef ⚙</span>
+            </button>
+            <button type="button" class="metric-tile" id="metric-open-srs" title="SM-2 Aralıklı Tekrar kuyruğunu aç">
+              <strong id="hero-srs-due">0</strong>
+              <span>Bugün tekrar ↗</span>
+            </button>
           </div>
-          <div class="hero-topics-grid" id="hero-topics-grid" role="group" aria-label="Modül kapsamı"></div>
-          <div class="hero-rank-strip" id="hero-rank-strip" aria-label="Akademik kademe puanları"></div>
+          <div class="hero-compact-actions" id="hero-compact-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-compact-daily">☀ Günün Panosu</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-compact-random">🎲 Rastgele</button>
+          </div>
         </div>
       </div>
 
-      <div class="filter-bar">
-        <div class="filter-group" id="topic-pills" role="group" aria-label="Konu filtresi"></div>
-        <div class="filter-controls">
-          <select id="filter-domain" class="select-input" aria-label="Klinik alan">
-            <option value="all">Tüm klinik alanlar</option>
-          </select>
-          <select id="filter-status" class="select-input" aria-label="İlerleme durumu">
-            <option value="all">Tüm durumlar</option>
-            <option value="unstarted">Başlanmamış</option>
-            <option value="inprogress">Devam eden</option>
-            <option value="completed">Tamamlanan (%80+)</option>
-          </select>
-          <input type="search" id="filter-board-search" class="text-input" placeholder="Pano, konu veya kavram ara…" />
+      <!-- Unified 12-Module Bento Navigator -->
+      <section class="module-nav-card" id="module-navigator" aria-label="12 Çekirdek Modül Gezgini">
+        <div class="module-nav-head">
+          <div class="module-nav-title-group">
+            <span class="scope-title">12 Çekirdek Modül</span>
+            <button type="button" class="all-modules-pill active" id="btn-all-topics">Tümü · 140 pano</button>
+          </div>
+          <div class="hero-rank-strip" id="hero-rank-strip" aria-label="Akademik kademe puanları"></div>
         </div>
+        <div class="hero-topics-grid" id="hero-topics-grid" role="group" aria-label="Modül seçici"></div>
+      </section>
+
+      <!-- Unified Deep-Search, Domain Chips, Sort & View Mode Command Bar -->
+      <div class="command-filter-bar" id="boards-filter-bar">
+        <div class="command-row-top">
+          <div class="search-box-wrap">
+            <span class="search-lead-icon" aria-hidden="true">⌕</span>
+            <input
+              type="search"
+              id="filter-board-search"
+              class="text-input search-deep-input"
+              placeholder="140 pano ve 2.336 maddede ara… (ör. lityum, M-CHAT, klozapin, enürezis, BDT)"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <kbd class="search-kbd" id="search-kbd-hint" title="Aramaya odaklanmak için / veya Ctrl+K">/</kbd>
+            <button type="button" class="search-clear-btn hidden" id="btn-clear-board-search" aria-label="Aramayı temizle">✕</button>
+          </div>
+
+          <div class="status-seg-group" id="status-pills" role="group" aria-label="İlerleme durumu">
+            <button type="button" class="status-seg active" data-status-val="all">Tümü</button>
+            <button type="button" class="status-seg" data-status-val="unstarted">Yeni</button>
+            <button type="button" class="status-seg" data-status-val="inprogress">Devam</button>
+            <button type="button" class="status-seg" data-status-val="completed">Tamamlanan</button>
+          </div>
+
+          <select id="filter-sort" class="select-input sort-select" aria-label="Sıralama ölçütü">
+            <option value="curriculum">Sıra: Müfredat</option>
+            <option value="recent">Sıra: Son çalışılan</option>
+            <option value="pct-asc">İlerleme: Az → Çok</option>
+            <option value="pct-desc">İlerleme: Çok → Az</option>
+            <option value="short">Madde sayısı: Az → Çok</option>
+          </select>
+
+          <div class="view-mode-group" id="view-mode-group" role="group" aria-label="Görünüm düzeni">
+            <button type="button" class="view-mode-btn active" data-view-mode="grouped" title="12 modül başlığı altında gruplu görünüm">▦ Gruplu</button>
+            <button type="button" class="view-mode-btn" data-view-mode="grid" title="Kart ızgarası görünümü">⊞ Kart</button>
+            <button type="button" class="view-mode-btn" data-view-mode="compact" title="Hızlı taranabilir kompakt liste görünümü">☰ Liste</button>
+          </div>
+
+          <!-- Hidden legacy selects preserved for compatibility -->
+          <div id="topic-pills" class="hidden" aria-hidden="true"></div>
+          <select id="filter-domain" class="hidden" aria-hidden="true"><option value="all">Tüm klinik alanlar</option></select>
+          <select id="filter-status" class="hidden" aria-hidden="true"><option value="all">Tümü</option><option value="unstarted">Yeni</option><option value="inprogress">Devam</option><option value="completed">Tamamlanan</option></select>
+        </div>
+
+        <div class="domain-chips-row" id="domain-pills" role="group" aria-label="Klinik alan filtresi"></div>
+
+        <div class="boards-results-bar" id="boards-results-bar" aria-live="polite"></div>
       </div>
 
       <div class="boards-grid" id="boards-grid"></div>
@@ -172,7 +220,14 @@
       </div>
 
       <div class="play-topbar" id="play-topbar">
-        <button type="button" class="btn btn-ghost" id="btn-back-boards">← Tüm Panolar</button>
+        <div class="play-topbar-left">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-back-boards">← Tüm Panolar</button>
+          <div class="play-stepper" id="play-board-stepper" aria-label="Panolar arası geçiş">
+            <button type="button" class="stepper-btn" id="btn-prev-board" title="Önceki pano (Alt+←)">‹ Önceki</button>
+            <span class="stepper-pos" id="play-nav-pos">1 / 140</span>
+            <button type="button" class="stepper-btn" id="btn-top-next-board" title="Sonraki pano (Alt+→)">Sonraki ›</button>
+          </div>
+        </div>
         <div class="play-topbar-right">
           <label class="timer-toggle" title="Kısa klinik kökler, 4+ harfli ön ekler, kısaltmalar ve panoda tekil anahtar kelimeleri kabul et">
             <input type="checkbox" id="toggle-flexible" checked />
@@ -218,6 +273,17 @@
           </div>
         </div>
 
+        <div class="finish-banner hidden" id="finish-banner">
+          <div class="finish-summary" id="finish-summary"></div>
+          <div class="finish-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-enqueue-missed">Kaçırılanları Tekrara Ekle</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-finish-anki">Kaçırılanları Anki (.tsv)</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-next-board">Sonraki Pano →</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="recall-dock-card" id="recall-dock">
         <form class="recall-form" id="recall-form" autocomplete="off">
           <div class="recall-input-wrap">
             <input
@@ -240,15 +306,6 @@
             </div>
           </div>
         </form>
-
-        <div class="finish-banner hidden" id="finish-banner">
-          <div class="finish-summary" id="finish-summary"></div>
-          <div class="finish-actions">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-enqueue-missed">Kaçırılanları Tekrara Ekle</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-finish-anki">Kaçırılanları Anki (.tsv)</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-next-board">Sonraki Pano →</button>
-          </div>
-        </div>
       </div>
 
       <div class="rank-legend" id="rank-legend"></div>
@@ -469,11 +526,12 @@
 
   <!-- TOAST -->
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
+  <button type="button" class="scroll-top-btn hidden" id="btn-scroll-top" aria-label="Sayfanın başına dön" title="Yukarı çık">↑</button>
 
   <footer class="site-footer">
     <div class="container footer-inner">
       <div>
-        <strong>ÇRS Soru Bankası v4.0</strong> — Doç. Dr. Miraç Barış Usta (<a href="https://github.com/hypothermia15" target="_blank" rel="noopener noreferrer">hypothermia15</a>) · <a href="https://miracbarisusta.com/rehberler/">Tüm Rehberler</a>
+        <strong>ÇRS Soru Bankası v4.3</strong> — Doç. Dr. Miraç Barış Usta (<a href="https://github.com/hypothermia15" target="_blank" rel="noopener noreferrer">hypothermia15</a>) · <a href="https://miracbarisusta.com/rehberler/">Tüm Rehberler</a>
       </div>
       <p class="disclaimer">
         Bu araç tıp öğrencileri, çocuk ve ergen psikiyatrisi asistanları ve hekimler için <strong>eğitim ve öz-değerlendirme</strong> amacıyla hazırlanmıştır; klinik tanı veya tedavi kararlarının yerine geçmez. Çevrimdışı PWA olarak çalışır; tüm ilerleme verileri yalnızca kendi tarayıcınızda (<code>localStorage</code>) saklanır.
@@ -481,6 +539,6 @@
     </div>
   </footer>
 
-  <script type="module" src="js/app.js?v=8"></script>
+  <script type="module" src="js/app.js?v=10"></script>
 </body>
 </html>

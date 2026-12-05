@@ -191,10 +191,17 @@ function findEcosystemBridges(item, board) {
 let DATA = null;
 let ITEMS_BY_ID = new Map();
 let BOARDS_BY_ID = new Map();
+let BOARD_SEARCH_INDEX = new Map();
 let STATE = loadState();
 
 let ACTIVE_TAB = "boards";
-let BOARD_FILTERS = { topic: "all", domain: "all", status: "all", q: "" };
+let BOARD_FILTERS = {
+  topic: "all",
+  domain: "all",
+  status: "all",
+  q: "",
+  sort: STATE.boardSort || "curriculum",
+};
 let ATLAS_FILTERS = { q: "", topic: "all", domain: "all", rank: "all", sourceType: "all" };
 let ATLAS_LIMIT = 40;
 let SRS_LEECH_ONLY = false;
@@ -332,6 +339,47 @@ function renderMasteryRingSvg(pct, size = 66, strokeWidth = 6) {
   `;
 }
 
+function applyHeroCollapsed(collapsed, persist = true) {
+  STATE.heroCollapsed = Boolean(collapsed);
+  const hero = $("boards-hero");
+  const btn = $("btn-toggle-hero");
+  if (hero) hero.classList.toggle("is-collapsed", STATE.heroCollapsed);
+  if (btn) {
+    btn.setAttribute("aria-expanded", STATE.heroCollapsed ? "false" : "true");
+    btn.textContent = STATE.heroCollapsed ? "Özeti Aç ▼" : "Özeti Daralt ▲";
+  }
+  if (persist) saveState(STATE);
+}
+
+function getBoardStats(b) {
+  const prog = STATE.boardProgress[b.id];
+  const foundSet = new Set(prog?.foundIds || []);
+  const learnedList = (prog?.learnedIds || []).filter((id) => !foundSet.has(id));
+  const found = foundSet.size;
+  const learned = learnedList.length;
+  const done = Math.min(b.itemCount, found + learned);
+  const bestScore = prog?.bestScore || 0;
+  const pct = b.itemCount > 0 ? Math.round((done / b.itemCount) * 100) : 0;
+  const foundPct = b.itemCount > 0 ? Math.min(100, Math.round((found / b.itemCount) * 100)) : 0;
+  const learnedPct = Math.max(0, Math.min(100 - foundPct, pct - foundPct));
+  const coreCount = b._coreCount ?? b.items.filter((it) => it.rankOrder <= 2).length;
+  const advCount = Math.max(0, b.itemCount - coreCount);
+  const rankInfo = done > 0 ? getAcademicTitle(bestScore, b.maxPoints, done, b.itemCount) : null;
+  return {
+    found,
+    learned,
+    done,
+    pct,
+    foundPct,
+    learnedPct,
+    bestScore,
+    lastPlayed: prog?.lastPlayed || "",
+    coreCount,
+    advCount,
+    rankInfo,
+  };
+}
+
 function updateGlobalCounters() {
   const dueIds = getDueSrsIds(STATE);
   const leechIds = getLeechSrsIds(STATE, 2);
@@ -354,27 +402,46 @@ function updateGlobalCounters() {
   const navExam = $("nav-exam-count");
   if (navExam) navExam.textContent = EXAM.active ? `${EXAM.idx + 1}/${EXAM.boards.length}` : String(EXAM.configLen);
 
-  // Hero metrics
-  const allFound = new Set();
+  // Hero metrics (counting both recalled foundIds and studied learnedIds)
+  const allOpened = new Set();
+  const allRecalled = new Set();
   let startedBoards = 0;
   for (const [, bp] of Object.entries(STATE.boardProgress)) {
-    if ((bp.foundIds || []).length > 0) startedBoards++;
-    for (const id of bp.foundIds || []) allFound.add(id);
+    const fList = bp.foundIds || [];
+    const lList = bp.learnedIds || [];
+    if (fList.length > 0 || lList.length > 0) startedBoards++;
+    for (const id of fList) {
+      allOpened.add(id);
+      allRecalled.add(id);
+    }
+    for (const id of lList) allOpened.add(id);
   }
   const totalItems = DATA?.meta?.itemCount || 2336;
   const totalBoards = DATA?.meta?.boardCount || 140;
-  const pct = totalItems > 0 ? Math.round((allFound.size / totalItems) * 100) : 0;
+  const pct = totalItems > 0 ? Math.round((allOpened.size / totalItems) * 100) : 0;
 
-  if ($("hero-mastered")) $("hero-mastered").textContent = allFound.size;
+  if ($("hero-mastered")) {
+    $("hero-mastered").textContent = allOpened.size;
+    const learnedOnly = allOpened.size - allRecalled.size;
+    if ($("metric-open-atlas")) {
+      $("metric-open-atlas").title =
+        learnedOnly > 0
+          ? `${allRecalled.size} hatırlandı · ${learnedOnly} öğrenildi — Atlası aç`
+          : `Kaynaklı Atlas ve analiz görünümünü aç`;
+    }
+  }
   if ($("hero-boards-started")) $("hero-boards-started").textContent = `${startedBoards} / ${totalBoards}`;
   if ($("hero-today-goal")) {
     $("hero-today-goal").textContent = `${todayCount} / ${goal}`;
     $("hero-today-goal").classList.toggle("goal-done-text", todayCount >= goal);
   }
-  if ($("hero-srs-due")) $("hero-srs-due").textContent = dueIds.length;
+  if ($("hero-srs-due")) {
+    $("hero-srs-due").textContent = dueIds.length;
+    $("hero-srs-due").classList.toggle("has-due-text", dueIds.length > 0);
+  }
 
   const ringEl = $("hero-mastery-ring");
-  if (ringEl) ringEl.innerHTML = renderMasteryRingSvg(pct, 64, 5.5);
+  if (ringEl) ringEl.innerHTML = renderMasteryRingSvg(pct, 60, 5.5);
 
   const leechEl = $("srs-kpi-leech");
   if (leechEl) leechEl.textContent = leechIds.length;
@@ -384,37 +451,127 @@ function updateGlobalCounters() {
     leechBtn.classList.toggle("active", SRS_LEECH_ONLY);
   }
 
-  renderHeroScope(allFound);
+  renderQuickResumeStrip(dueIds.length);
+  renderHeroScope();
+}
+
+function truncateText(str, maxLen = 78) {
+  const s = String(str || "").trim();
+  return s.length <= maxLen ? s : s.slice(0, maxLen - 1).trimEnd() + "…";
+}
+
+function renderQuickResumeStrip(dueCount = 0) {
+  const host = $("quick-resume-strip");
+  if (!host || !DATA?.boards?.length) return;
+
+  let recentUnfinished = null;
+  let recentAny = null;
+  for (const b of DATA.boards) {
+    const st = getBoardStats(b);
+    if (!st.lastPlayed || st.done === 0) continue;
+    if (!recentAny || st.lastPlayed > recentAny.st.lastPlayed) {
+      recentAny = { b, st };
+    }
+    if (st.done < b.itemCount && (!recentUnfinished || st.lastPlayed > recentUnfinished.st.lastPlayed)) {
+      recentUnfinished = { b, st };
+    }
+  }
+  const resumeTarget = recentUnfinished || recentAny;
+  const dailyBoard = BOARDS_BY_ID.get(getDailyBoardId()) || DATA.boards[0];
+  const dailyStats = getBoardStats(dailyBoard);
+  const dailyColor = TOPIC_COLORS[dailyBoard.topicSlug] || "#0f766e";
+
+  const cards = [];
+  if (resumeTarget) {
+    const { b, st } = resumeTarget;
+    const c = TOPIC_COLORS[b.topicSlug] || "#0f766e";
+    const actionLbl = st.done < b.itemCount ? "Devam Et →" : "Tekrar Aç →";
+    cards.push(`
+      <button type="button" class="spotlight-card spotlight-resume" data-spotlight-board="${esc(b.id)}" style="--spot-color:${c}">
+        <span class="spot-kicker"><i class="spot-dot" style="background:${c}"></i>Kaldığınız Pano · %${st.pct}</span>
+        <strong class="spot-title">${esc(b.topicShort)} · ${esc(b.alan)}</strong>
+        <span class="spot-desc">${esc(truncateText(b.soru, 74))}</span>
+        <span class="spot-foot"><span>${st.done}/${b.itemCount} madde</span><b>${actionLbl}</b></span>
+      </button>
+    `);
+  } else {
+    const starter = BOARDS_BY_ID.get("dehb-1") || DATA.boards[0];
+    const c = TOPIC_COLORS[starter.topicSlug] || "#0f766e";
+    cards.push(`
+      <button type="button" class="spotlight-card spotlight-resume" data-spotlight-board="${esc(starter.id)}" style="--spot-color:${c}">
+        <span class="spot-kicker"><i class="spot-dot" style="background:${c}"></i>Başlangıç Önerisi</span>
+        <strong class="spot-title">${esc(starter.topicShort)} · ${esc(starter.alan)}</strong>
+        <span class="spot-desc">${esc(truncateText(starter.soru, 74))}</span>
+        <span class="spot-foot"><span>${starter.itemCount} madde · Temel kademe</span><b>İlk Panoyu Aç →</b></span>
+      </button>
+    `);
+  }
+
+  cards.push(`
+    <button type="button" class="spotlight-card" data-spotlight-board="${esc(dailyBoard.id)}" style="--spot-color:${dailyColor}">
+      <span class="spot-kicker"><i class="spot-dot" style="background:${dailyColor}"></i>☀ Günün Panosu</span>
+      <strong class="spot-title">${esc(dailyBoard.topicShort)} · ${esc(dailyBoard.alan)}</strong>
+      <span class="spot-desc">${esc(truncateText(dailyBoard.soru, 74))}</span>
+      <span class="spot-foot"><span>${dailyStats.done}/${dailyBoard.itemCount} madde</span><b>Panoyu Aç →</b></span>
+    </button>
+  `);
+
+  if (dueCount > 0) {
+    cards.push(`
+      <button type="button" class="spotlight-card spotlight-due" data-spotlight-srs="1" style="--spot-color:var(--warning)">
+        <span class="spot-kicker">🔁 SM-2 Aralıklı Tekrar</span>
+        <strong class="spot-title">${dueCount} Kart Bugün Bekliyor</strong>
+        <span class="spot-desc">Unutma eğrisi vadesi gelen maddeleri 2–3 dakikada gözden geçirin.</span>
+        <span class="spot-foot"><span>Aktif hatırlama kuyruğu</span><b>Tekrara Geç →</b></span>
+      </button>
+    `);
+  }
+
+  host.innerHTML = cards.join("");
 }
 
 function renderHeroScope() {
+  const allBtn = $("btn-all-topics");
+  if (allBtn && DATA?.meta) {
+    allBtn.textContent = `Tümü · ${DATA.meta.boardCount} pano`;
+    allBtn.classList.toggle("active", BOARD_FILTERS.topic === "all");
+  }
+
   const grid = $("hero-topics-grid");
   if (grid && DATA?.meta?.topics) {
-    const foundByTopic = new Map();
+    const doneByTopic = new Map();
+    const foundOnlyByTopic = new Map();
     for (const b of DATA.boards) {
-      const prog = STATE.boardProgress[b.id];
-      const cnt = (prog?.foundIds || []).length;
-      if (cnt > 0) {
-        foundByTopic.set(b.topicSlug, (foundByTopic.get(b.topicSlug) || 0) + cnt);
+      const st = getBoardStats(b);
+      if (st.done > 0) {
+        doneByTopic.set(b.topicSlug, (doneByTopic.get(b.topicSlug) || 0) + st.done);
+        foundOnlyByTopic.set(b.topicSlug, (foundOnlyByTopic.get(b.topicSlug) || 0) + st.found);
       }
     }
     grid.innerHTML = DATA.meta.topics
       .map((t) => {
         const color = TOPIC_COLORS[t.slug] || t.accent || "#0f766e";
-        const found = foundByTopic.get(t.slug) || 0;
-        const pct = t.itemCount > 0 ? Math.round((found / t.itemCount) * 100) : 0;
+        const done = doneByTopic.get(t.slug) || 0;
+        const foundOnly = foundOnlyByTopic.get(t.slug) || 0;
+        const pct = t.itemCount > 0 ? Math.round((done / t.itemCount) * 100) : 0;
+        const fPct = t.itemCount > 0 ? Math.min(100, Math.round((foundOnly / t.itemCount) * 100)) : 0;
+        const lPct = Math.max(0, Math.min(100 - fPct, pct - fPct));
         const isActive = BOARD_FILTERS.topic === t.slug;
         return `
-          <button type="button" class="hero-topic-card${isActive ? " active" : ""}" data-hero-topic="${esc(t.slug)}" title="${esc(t.title)}">
+          <button type="button" class="hero-topic-card${isActive ? " active" : ""}" data-hero-topic="${esc(t.slug)}" style="--mod-color:${color}" title="${esc(t.title)} — ${done}/${t.itemCount} madde">
             <span class="hero-topic-top">
               <span class="hero-topic-dot" style="background:${color}"></span>
               <span class="hero-topic-name">${esc(t.short)}</span>
+              <span class="hero-topic-pct${pct > 0 ? " started" : ""}">%${pct}</span>
             </span>
             <span class="hero-topic-meta">
-              <span>${t.boardCount} pano · ${t.itemCount} madde</span>
-              <span>%${pct}</span>
+              <span>${t.boardCount} pano</span>
+              <span>${done}/${t.itemCount} md</span>
             </span>
-            <span class="hero-topic-bar"><span style="width:${pct}%;background:${color}"></span></span>
+            <span class="hero-topic-bar">
+              <span class="bar-seg-found" style="width:${fPct}%;background:${color}"></span>
+              <span class="bar-seg-learned" style="width:${lPct}%;background:${color}"></span>
+            </span>
           </button>
         `;
       })
@@ -426,10 +583,10 @@ function renderHeroScope() {
     const pills = DATA.meta.ranks
       .map(
         (r) =>
-          `<span class="rank-ladder-pill r${r.order}">${esc(r.name)} <b>+${r.points}p</b> <span>(${r.count})</span></span>`
+          `<span class="rank-ladder-pill r${r.order}" title="${r.count} madde">${esc(r.name)} <b>+${r.points}p</b></span>`
       )
       .join("");
-    rankStrip.innerHTML = `<div class="rank-ladder-pills">${pills}</div><span class="rank-ladder-note">Birebir alıntı &amp; DOI/PMID · Çevrimdışı PWA · Veriler tarayıcınızda saklanır</span>`;
+    rankStrip.innerHTML = `<div class="rank-ladder-pills">${pills}</div>`;
     rankStrip.dataset.rendered = "1";
   }
 }
@@ -517,7 +674,13 @@ function initFiltersUI() {
         .querySelectorAll(".topic-pill")
         .forEach((p) => p.classList.toggle("active", p.dataset.topic === BOARD_FILTERS.topic));
       renderBoardsGallery();
-      $("boards-grid").scrollIntoView({ behavior: "smooth", block: "start" });
+      const fBar = $("boards-filter-bar");
+      if (fBar && BOARD_FILTERS.topic !== "all") {
+        const r = fBar.getBoundingClientRect();
+        if (r.top > window.innerHeight * 0.52) {
+          fBar.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }
     });
   }
 
@@ -551,66 +714,348 @@ function initFiltersUI() {
   }
 }
 
-function renderBoardsGallery() {
-  updateGlobalCounters();
-  const grid = $("boards-grid");
+function renderDomainPills() {
+  const host = $("domain-pills");
+  if (!host || !DATA?.meta?.domains) return;
+
+  const counts = new Map();
+  let totalInTopic = 0;
+  for (const b of DATA.boards) {
+    if (BOARD_FILTERS.topic !== "all" && b.topicSlug !== BOARD_FILTERS.topic) continue;
+    totalInTopic++;
+    counts.set(b.alan, (counts.get(b.alan) || 0) + 1);
+  }
+
+  const allActive = BOARD_FILTERS.domain === "all";
+  let html = `<button type="button" class="domain-chip${allActive ? " active" : ""}" data-domain-val="all">Tüm Alanlar <span>${totalInTopic}</span></button>`;
+  for (const d of DATA.meta.domains) {
+    const cnt = counts.get(d.name) || 0;
+    const active = BOARD_FILTERS.domain === d.name;
+    const emptyCls = cnt === 0 && !active ? " is-empty" : "";
+    html += `<button type="button" class="domain-chip${active ? " active" : ""}${emptyCls}" data-domain-val="${esc(d.name)}" ${cnt === 0 && !active ? "disabled" : ""}>${esc(d.name)} <span>${cnt}</span></button>`;
+  }
+  host.innerHTML = html;
+}
+
+function syncBoardControlsUI() {
+  const qVal = BOARD_FILTERS.q || "";
+  if ($("filter-board-search") && $("filter-board-search").value !== qVal) {
+    $("filter-board-search").value = qVal;
+  }
+  if ($("btn-clear-board-search")) {
+    $("btn-clear-board-search").classList.toggle("hidden", !qVal.trim());
+  }
+  if ($("search-kbd-hint")) {
+    $("search-kbd-hint").classList.toggle("hidden", Boolean(qVal.trim()));
+  }
+  if ($("filter-domain")) $("filter-domain").value = BOARD_FILTERS.domain;
+  if ($("filter-status")) $("filter-status").value = BOARD_FILTERS.status;
+  if ($("filter-sort")) $("filter-sort").value = BOARD_FILTERS.sort || "curriculum";
+
+  document.querySelectorAll("[data-status-val]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.statusVal === BOARD_FILTERS.status);
+  });
+  const vm = STATE.boardViewMode || "grouped";
+  document.querySelectorAll("[data-view-mode]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.viewMode === vm);
+  });
+  renderDomainPills();
+}
+
+function getFilteredSortedBoards() {
   const qNorm = normalizeText(BOARD_FILTERS.q);
+  const qTokens = qNorm ? qNorm.split(/\s+/).filter(Boolean) : [];
+  const itemHitsMap = new Map();
+  const statsMap = new Map();
 
   const filtered = DATA.boards.filter((b) => {
     if (BOARD_FILTERS.topic !== "all" && b.topicSlug !== BOARD_FILTERS.topic) return false;
     if (BOARD_FILTERS.domain !== "all" && b.alan !== BOARD_FILTERS.domain) return false;
 
-    const prog = STATE.boardProgress[b.id];
-    const foundCount = (prog?.foundIds || []).length;
-    const pct = b.itemCount > 0 ? foundCount / b.itemCount : 0;
+    const st = getBoardStats(b);
+    statsMap.set(b.id, st);
+    const ratio = b.itemCount > 0 ? st.done / b.itemCount : 0;
 
-    if (BOARD_FILTERS.status === "unstarted" && foundCount > 0) return false;
-    if (BOARD_FILTERS.status === "inprogress" && (foundCount === 0 || pct >= 0.8)) return false;
-    if (BOARD_FILTERS.status === "completed" && pct < 0.8) return false;
+    if (BOARD_FILTERS.status === "unstarted" && st.done > 0) return false;
+    if (BOARD_FILTERS.status === "inprogress" && (st.done === 0 || ratio >= 0.8)) return false;
+    if (BOARD_FILTERS.status === "completed" && ratio < 0.8) return false;
 
-    if (qNorm) {
-      const hay = normalizeText(`${b.id} ${b.konu} ${b.topicShort} ${b.alan} ${b.soru}`);
-      if (!hay.includes(qNorm)) return false;
+    if (qTokens.length > 0) {
+      const idx = BOARD_SEARCH_INDEX.get(b.id);
+      const headerHit = idx ? qTokens.every((tk) => idx.headerNorm.includes(tk)) : false;
+      let itemHits = 0;
+      if (idx) {
+        for (const inorm of idx.itemsNorm) {
+          if (qTokens.every((tk) => inorm.includes(tk))) itemHits++;
+        }
+      }
+      if (!headerHit && itemHits === 0) return false;
+      if (itemHits > 0) itemHitsMap.set(b.id, itemHits);
     }
     return true;
   });
 
-  if (filtered.length === 0) {
-    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><h3>Eşleşen pano bulunamadı</h3><p>Filtreleri gevşeterek diğer panoları görüntüleyebilirsiniz.</p></div>`;
+  const sortMode = BOARD_FILTERS.sort || "curriculum";
+  const compareFn = (a, b) => {
+    const sa = statsMap.get(a.id) || getBoardStats(a);
+    const sb = statsMap.get(b.id) || getBoardStats(b);
+    if (sortMode === "recent") {
+      if (sa.lastPlayed && sb.lastPlayed) return sb.lastPlayed.localeCompare(sa.lastPlayed);
+      if (sa.lastPlayed) return -1;
+      if (sb.lastPlayed) return 1;
+      return a._order - b._order;
+    }
+    if (sortMode === "pct-asc") {
+      if (sa.pct !== sb.pct) return sa.pct - sb.pct;
+      return a._order - b._order;
+    }
+    if (sortMode === "pct-desc") {
+      if (sa.pct !== sb.pct) return sb.pct - sa.pct;
+      return a._order - b._order;
+    }
+    if (sortMode === "short") {
+      if (a.itemCount !== b.itemCount) return a.itemCount - b.itemCount;
+      return a._order - b._order;
+    }
+    return a._order - b._order;
+  };
+
+  const list = [...filtered].sort(compareFn);
+  return { list, itemHitsMap, statsMap };
+}
+
+function renderBoardCardHtml(b, st, itemHits = 0) {
+  const color = TOPIC_COLORS[b.topicSlug] || "#0f766e";
+  const isCompleted = b.itemCount > 0 && st.done / b.itemCount >= 0.8;
+  const statusPill = isCompleted
+    ? `<span class="board-state-pill done">✓ %${st.pct}</span>`
+    : st.done > 0
+    ? `<span class="board-state-pill active">◐ %${st.pct}</span>`
+    : `<span class="board-state-pill idle">${esc(b.id.toUpperCase())}</span>`;
+
+  const searchBadge =
+    itemHits > 0
+      ? `<div class="board-match-note">🔎 İçerikte <strong>${itemHits}</strong> eşleşen madde</div>`
+      : "";
+
+  const breakdownTitle =
+    st.learned > 0
+      ? `${st.found} hatırlandı · ${st.learned} öğrenildi`
+      : `${st.found} / ${b.itemCount} madde`;
+
+  const actionText = st.done === 0 ? "Başla →" : st.done >= b.itemCount ? "Gözden Geçir →" : "Devam Et →";
+
+  return `
+    <button type="button" class="board-card${isCompleted ? " is-completed" : st.done > 0 ? " is-started" : ""}" data-board-id="${esc(b.id)}" style="--card-accent:${color}">
+      <div class="board-card-body">
+        <div class="board-card-top">
+          <div class="board-card-badges">
+            <span class="badge badge-topic" style="background:${color}">${esc(b.topicShort)}</span>
+            <span class="badge badge-domain">${esc(b.alan)}</span>
+          </div>
+          ${statusPill}
+        </div>
+        <p class="board-card-q">${esc(b.soru)}</p>
+        ${searchBadge}
+      </div>
+      <div class="board-card-foot">
+        <div class="board-meta-row">
+          <span title="${esc(breakdownTitle)}"><strong>${st.done}</strong> / ${b.itemCount} madde${st.learned > 0 ? ` <small class="learned-sub">(${st.found}✓·${st.learned}📖)</small>` : ""}</span>
+          <span class="diff-mix" title="Temel (İntörn+Asistan): ${st.coreCount} · Uzmanlık ve üzeri: ${st.advCount}">Temel ${st.coreCount} · İleri ${st.advCount}</span>
+        </div>
+        <div class="mini-bar mini-bar-dual">
+          <span class="bar-seg-found" style="width:${st.foundPct}%;background:${color}"></span>
+          <span class="bar-seg-learned" style="width:${st.learnedPct}%;background:${color}"></span>
+        </div>
+        <div class="board-cta-row">
+          ${
+            st.rankInfo
+              ? `<span class="rank-pill rank-${st.rankInfo.level}">${esc(st.rankInfo.title)}</span>`
+              : `<span class="board-pts-lbl">${b.maxPoints} maks. puan</span>`
+          }
+          <span class="board-open-cta">${actionText}</span>
+        </div>
+      </div>
+    </button>
+  `;
+}
+
+function renderBoardCompactRowHtml(b, st, itemHits = 0) {
+  const color = TOPIC_COLORS[b.topicSlug] || "#0f766e";
+  const matchTag = itemHits > 0 ? `<span class="compact-match">🔎 ${itemHits}</span>` : "";
+  return `
+    <button type="button" class="board-compact-row" data-board-id="${esc(b.id)}" style="--card-accent:${color}">
+      <span class="compact-left">
+        <span class="badge badge-topic" style="background:${color}">${esc(b.topicShort)}</span>
+        <span class="badge badge-domain">${esc(b.alan)}</span>
+        <span class="compact-q">${esc(b.soru)}</span>
+        ${matchTag}
+      </span>
+      <span class="compact-right">
+        <span class="compact-stat">${st.done}/${b.itemCount} <small>(%${st.pct})</small></span>
+        <span class="compact-bar"><i style="width:${st.pct}%;background:${color}"></i></span>
+        <span class="compact-arrow">Aç →</span>
+      </span>
+    </button>
+  `;
+}
+
+function renderBoardsResultsBar(list) {
+  const bar = $("boards-results-bar");
+  if (!bar) return;
+  const totalItemsShown = list.reduce((sum, b) => sum + b.itemCount, 0);
+  const chips = [];
+
+  if (BOARD_FILTERS.topic !== "all") {
+    const tObj = DATA.meta.topics.find((t) => t.slug === BOARD_FILTERS.topic);
+    chips.push(`<button type="button" class="active-filter-chip" data-clear-filter="topic">${esc(tObj ? tObj.short : BOARD_FILTERS.topic)} ✕</button>`);
+  }
+  if (BOARD_FILTERS.domain !== "all") {
+    chips.push(`<button type="button" class="active-filter-chip" data-clear-filter="domain">${esc(BOARD_FILTERS.domain)} ✕</button>`);
+  }
+  if (BOARD_FILTERS.status !== "all") {
+    const stNames = { unstarted: "Yeni", inprogress: "Devam eden", completed: "Tamamlanan" };
+    chips.push(`<button type="button" class="active-filter-chip" data-clear-filter="status">${esc(stNames[BOARD_FILTERS.status] || BOARD_FILTERS.status)} ✕</button>`);
+  }
+  if ((BOARD_FILTERS.q || "").trim()) {
+    chips.push(`<button type="button" class="active-filter-chip" data-clear-filter="q">“${esc(BOARD_FILTERS.q.trim())}” ✕</button>`);
+  }
+
+  const resetBtn =
+    chips.length > 0
+      ? `<button type="button" class="filter-reset-link" data-clear-filter="all">Tümünü Temizle</button>`
+      : "";
+
+  const randomFilteredBtn =
+    list.length > 1
+      ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-random-filtered">🎲 Bu Seçimden Rastgele (${list.length})</button>`
+      : "";
+
+  bar.innerHTML = `
+    <div class="results-left">
+      <span class="results-count"><strong>${list.length}</strong> / ${DATA.meta.boardCount} pano <small>(${totalItemsShown} madde)</small></span>
+      ${chips.join("")}
+      ${resetBtn}
+    </div>
+    <div class="results-right">${randomFilteredBtn}</div>
+  `;
+}
+
+function renderBoardsGallery() {
+  updateGlobalCounters();
+  syncBoardControlsUI();
+  const grid = $("boards-grid");
+  const { list, itemHitsMap, statsMap } = getFilteredSortedBoards();
+  renderBoardsResultsBar(list);
+
+  const viewMode = STATE.boardViewMode || "grouped";
+  grid.className =
+    viewMode === "grouped"
+      ? "boards-grouped-stack"
+      : viewMode === "compact"
+      ? "boards-compact-list"
+      : "boards-grid";
+
+  if (list.length === 0) {
+    grid.innerHTML = `
+      <div class="empty-state" style="grid-column:1/-1">
+        <h3>Eşleşen pano bulunamadı</h3>
+        <p>Arama terimini veya seçili alan/durum filtrelerini temizleyerek tüm 140 panoya dönebilirsiniz.</p>
+        <button type="button" class="btn btn-secondary btn-sm" data-clear-empty-filters="1" style="margin-top:10px">Filtreleri Sıfırla</button>
+      </div>
+    `;
     return;
   }
 
-  grid.innerHTML = filtered
-    .map((b) => {
-      const prog = STATE.boardProgress[b.id];
-      const found = (prog?.foundIds || []).length;
-      const bestScore = prog?.bestScore || 0;
-      const pct = Math.round((found / b.itemCount) * 100);
-      const color = TOPIC_COLORS[b.topicSlug] || "#0f766e";
-      const rankInfo = found > 0 ? getAcademicTitle(bestScore, b.maxPoints, found, b.itemCount) : null;
+  if (viewMode === "compact") {
+    grid.innerHTML = list
+      .map((b) => renderBoardCompactRowHtml(b, statsMap.get(b.id) || getBoardStats(b), itemHitsMap.get(b.id) || 0))
+      .join("");
+    return;
+  }
+
+  if (viewMode === "grid" || BOARD_FILTERS.topic !== "all") {
+    // When a single module is already selected, show a clean module banner + direct 3-col grid
+    let singleHeader = "";
+    if (BOARD_FILTERS.topic !== "all") {
+      const t = DATA.meta.topics.find((x) => x.slug === BOARD_FILTERS.topic);
+      if (t) {
+        const color = TOPIC_COLORS[t.slug] || "#0f766e";
+        const modDone = list.reduce((s, b) => s + (statsMap.get(b.id) || getBoardStats(b)).done, 0);
+        const modTotal = list.reduce((s, b) => s + b.itemCount, 0);
+        const modPct = modTotal > 0 ? Math.round((modDone / modTotal) * 100) : 0;
+        singleHeader = `
+          <div class="single-module-banner" style="--mod-color:${color};grid-column:1/-1">
+            <div>
+              <span class="mod-banner-kicker" style="color:${color}">Seçili Modül</span>
+              <h3>${esc(t.title)}</h3>
+              <span class="muted">${list.length} pano · ${modDone} / ${modTotal} madde tamamlandı (%${modPct})</span>
+            </div>
+            <div class="mod-banner-actions">
+              <button type="button" class="btn btn-secondary btn-sm" data-random-mod="${esc(t.slug)}">🎲 Modülden Rastgele</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-reset-topic="1">Tüm Modüllere Dön</button>
+            </div>
+          </div>
+        `;
+      }
+      grid.className = "boards-grid";
+    }
+    grid.innerHTML =
+      singleHeader +
+      list
+        .map((b) => renderBoardCardHtml(b, statsMap.get(b.id) || getBoardStats(b), itemHitsMap.get(b.id) || 0))
+        .join("");
+    return;
+  }
+
+  // Grouped by 12 clinical modules ("grouped" mode with topic === "all")
+  const byTopic = new Map();
+  for (const b of list) {
+    if (!byTopic.has(b.topicSlug)) byTopic.set(b.topicSlug, []);
+    byTopic.get(b.topicSlug).push(b);
+  }
+
+  const orderedTopics =
+    BOARD_FILTERS.sort === "curriculum"
+      ? DATA.meta.topics.filter((t) => byTopic.has(t.slug))
+      : [...byTopic.keys()].map((slug) => DATA.meta.topics.find((t) => t.slug === slug)).filter(Boolean);
+
+  const isFiltering =
+    BOARD_FILTERS.domain !== "all" ||
+    BOARD_FILTERS.status !== "all" ||
+    Boolean((BOARD_FILTERS.q || "").trim());
+
+  grid.innerHTML = orderedTopics
+    .map((t) => {
+      const boards = byTopic.get(t.slug) || [];
+      const color = TOPIC_COLORS[t.slug] || "#0f766e";
+      const modDone = boards.reduce((s, b) => s + (statsMap.get(b.id) || getBoardStats(b)).done, 0);
+      const modTotal = boards.reduce((s, b) => s + b.itemCount, 0);
+      const modPct = modTotal > 0 ? Math.round((modDone / modTotal) * 100) : 0;
+      const collapsed = !isFiltering && Boolean(STATE.collapsedModules && STATE.collapsedModules[t.slug]);
+
+      const cardsHtml = collapsed
+        ? ""
+        : `<div class="boards-subgrid">${boards
+            .map((b) => renderBoardCardHtml(b, statsMap.get(b.id) || getBoardStats(b), itemHitsMap.get(b.id) || 0))
+            .join("")}</div>`;
 
       return `
-        <button class="board-card" data-board-id="${esc(b.id)}">
-          <div>
-            <div class="board-card-top">
-              <span class="badge badge-topic" style="background:${color}">${esc(b.topicShort)}</span>
-              <span class="badge badge-domain">${esc(b.alan)}</span>
-              <span class="badge badge-mono">${esc(b.id.toUpperCase())}</span>
+        <section class="module-group-section${collapsed ? " is-collapsed" : ""}" style="--mod-color:${color}">
+          <header class="module-group-head">
+            <button type="button" class="module-group-toggle" data-toggle-mod="${esc(t.slug)}" aria-expanded="${collapsed ? "false" : "true"}">
+              <span class="mod-chevron" aria-hidden="true">${collapsed ? "▸" : "▾"}</span>
+              <span class="mod-color-pill" style="background:${color}">${esc(t.short)}</span>
+              <span class="mod-full-title">${esc(t.title)}</span>
+              <span class="mod-count-pill">${boards.length} pano · ${modDone}/${modTotal} madde (%${modPct})</span>
+            </button>
+            <div class="module-group-right">
+              <div class="mod-head-bar"><span style="width:${modPct}%;background:${color}"></span></div>
+              <button type="button" class="mod-rand-btn" data-random-mod="${esc(t.slug)}" title="${esc(t.short)} modülünden rastgele pano aç">🎲 Rastgele</button>
             </div>
-            <p class="board-card-q" style="margin-top:11px">${esc(b.soru)}</p>
-          </div>
-          <div class="board-card-foot">
-            <div class="board-meta-row">
-              <span><strong>${found}</strong> / ${b.itemCount} madde (${pct}%)</span>
-              ${
-                rankInfo
-                  ? `<span class="rank-pill rank-${rankInfo.level}">${esc(rankInfo.title)}</span>`
-                  : `<span>${b.maxPoints} maks. puan</span>`
-              }
-            </div>
-            <div class="mini-bar"><div class="mini-bar-fill" style="width:${pct}%"></div></div>
-          </div>
-        </button>
+          </header>
+          ${cardsHtml}
+        </section>
       `;
     })
     .join("");
@@ -710,6 +1155,7 @@ function openBoard(boardId, opts = {}) {
   );
 
   renderRankLegend(board);
+  updatePlayStepper(board);
   renderPlayState();
 
   if (!isExam && PLAY.timerEnabled) startTimer();
@@ -717,6 +1163,41 @@ function openBoard(boardId, opts = {}) {
 
   $("recall-input").focus();
   window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function getActiveNavigationList(currentBoardId) {
+  const { list } = getFilteredSortedBoards();
+  if (list.length > 0 && list.some((b) => b.id === currentBoardId)) {
+    return { list, scoped: list.length < DATA.boards.length };
+  }
+  return { list: DATA.boards, scoped: false };
+}
+
+function updatePlayStepper(board) {
+  const posEl = $("play-nav-pos");
+  const prevBtn = $("btn-prev-board");
+  const nextBtn = $("btn-top-next-board");
+  if (!posEl || !board || !DATA?.boards?.length) return;
+  const { list, scoped } = getActiveNavigationList(board.id);
+  const idx = Math.max(0, list.findIndex((b) => b.id === board.id));
+  const prefix =
+    scoped && BOARD_FILTERS.topic !== "all"
+      ? `${board.topicShort} · `
+      : scoped
+      ? "Filtre · "
+      : "";
+  posEl.textContent = `${prefix}${idx + 1} / ${list.length}`;
+  if (prevBtn) prevBtn.disabled = list.length <= 1;
+  if (nextBtn) nextBtn.disabled = list.length <= 1;
+}
+
+function stepAdjacentBoard(delta) {
+  if (!PLAY.boardId || EXAM.active) return;
+  const { list } = getActiveNavigationList(PLAY.boardId);
+  if (!list.length) return;
+  const idx = Math.max(0, list.findIndex((b) => b.id === PLAY.boardId));
+  const nextIdx = (idx + delta + list.length) % list.length;
+  openBoard(list[nextIdx].id);
 }
 
 function renderRankLegend(board) {
@@ -883,9 +1364,12 @@ function renderPlayState() {
       }
 
       return `
-        <div class="${cls}" ${interactiveAttrs}>
+        <div class="${cls} slot-rank-${it.rankOrder}" ${interactiveAttrs}>
           <div class="slot-head">
-            <span class="rank-pill rank-${it.rankOrder}">${esc(it.kademe)}</span>
+            <span class="slot-head-left">
+              <span class="slot-idx">#${idx + 1}</span>
+              <span class="rank-pill rank-${it.rankOrder}">${esc(it.kademe)}</span>
+            </span>
             <span class="slot-pts">+${it.points}p</span>
           </div>
           ${bodyHtml}
@@ -1985,10 +2469,11 @@ function renderAnalytics() {
   const allFound = new Set();
   let completedBoards = 0;
   for (const b of DATA.boards) {
+    const st = getBoardStats(b);
+    if (b.itemCount > 0 && st.done / b.itemCount >= 0.8) completedBoards++;
     const bp = STATE.boardProgress[b.id];
-    const cnt = (bp?.foundIds || []).length;
-    if (b.itemCount > 0 && cnt / b.itemCount >= 0.8) completedBoards++;
     for (const id of bp?.foundIds || []) allFound.add(id);
+    for (const id of bp?.learnedIds || []) allFound.add(id);
   }
   const overallPct = DATA.meta.itemCount ? Math.round((allFound.size / DATA.meta.itemCount) * 100) : 0;
 
@@ -2264,12 +2749,23 @@ async function init() {
     return;
   }
 
-  for (const b of DATA.boards) {
+  DATA.boards.forEach((b, index) => {
+    b._order = index;
+    b._coreCount = b.items.filter((it) => it.rankOrder <= 2).length;
     BOARDS_BY_ID.set(b.id, b);
+    const itemsNorm = [];
     for (const it of b.items) {
       ITEMS_BY_ID.set(it.id, it);
+      itemsNorm.push(normalizeText(`${it.yanit} ${(it.aliases || []).join(" ")}`));
     }
-  }
+    BOARD_SEARCH_INDEX.set(b.id, {
+      headerNorm: normalizeText(`${b.id} ${b.konu} ${b.topicShort} ${b.alan} ${b.soru}`),
+      itemsNorm,
+    });
+  });
+
+  applyHeroCollapsed(Boolean(STATE.heroCollapsed), false);
+  BOARD_FILTERS.sort = STATE.boardSort || "curriculum";
 
   $("nav-boards-count").textContent = DATA.meta.boardCount;
   $("nav-items-count").textContent = DATA.meta.itemCount;
@@ -2301,28 +2797,183 @@ function bindEvents() {
     toast(`Yazı boyutu: %${Math.round(next * 100)}`);
   });
 
-  // Hero actions
+  // Hero & Spotlight actions
   $("btn-daily-board").addEventListener("click", () => openBoard(getDailyBoardId()));
   $("btn-start-exam-cta").addEventListener("click", () => switchTab("exam"));
   $("btn-random-board").addEventListener("click", () => {
     const pick = DATA.boards[Math.floor(Math.random() * DATA.boards.length)];
     openBoard(pick.id);
   });
+  if ($("btn-compact-daily")) {
+    $("btn-compact-daily").addEventListener("click", () => openBoard(getDailyBoardId()));
+  }
+  if ($("btn-compact-random")) {
+    $("btn-compact-random").addEventListener("click", () => {
+      const pick = DATA.boards[Math.floor(Math.random() * DATA.boards.length)];
+      openBoard(pick.id);
+    });
+  }
+  if ($("btn-toggle-hero")) {
+    $("btn-toggle-hero").addEventListener("click", () => applyHeroCollapsed(!STATE.heroCollapsed));
+  }
+  if ($("quick-resume-strip")) {
+    $("quick-resume-strip").addEventListener("click", (e) => {
+      const bBtn = e.target.closest("[data-spotlight-board]");
+      if (bBtn) {
+        openBoard(bBtn.dataset.spotlightBoard);
+        return;
+      }
+      if (e.target.closest("[data-spotlight-srs]")) {
+        switchTab("srs");
+      }
+    });
+  }
+  if ($("metric-open-atlas")) $("metric-open-atlas").addEventListener("click", () => switchTab("atlas"));
+  if ($("metric-open-srs")) $("metric-open-srs").addEventListener("click", () => switchTab("srs"));
+  if ($("metric-filter-started")) {
+    $("metric-filter-started").addEventListener("click", () => {
+      BOARD_FILTERS.status = BOARD_FILTERS.status === "inprogress" ? "all" : "inprogress";
+      renderBoardsGallery();
+      $("boards-filter-bar")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  }
+  if ($("metric-cycle-goal")) {
+    $("metric-cycle-goal").addEventListener("click", () => {
+      const goals = [10, 20, 30, 50];
+      const cur = Number(STATE.dailyGoal) || 20;
+      const next = goals[(goals.indexOf(cur) + 1) % goals.length];
+      STATE.dailyGoal = next;
+      saveState(STATE);
+      updateGlobalCounters();
+      toast(`Günlük çalışma hedefi: ${next} madde`);
+    });
+  }
 
-  // Boards filters
+  const resetAllBoardFilters = () => {
+    BOARD_FILTERS.topic = "all";
+    BOARD_FILTERS.domain = "all";
+    BOARD_FILTERS.status = "all";
+    BOARD_FILTERS.q = "";
+    $("topic-pills")
+      ?.querySelectorAll(".topic-pill")
+      .forEach((p) => p.classList.toggle("active", p.dataset.topic === "all"));
+    renderBoardsGallery();
+  };
+
+  if ($("btn-all-topics")) {
+    $("btn-all-topics").addEventListener("click", () => {
+      BOARD_FILTERS.topic = "all";
+      renderBoardsGallery();
+    });
+  }
+
+  // Boards filters, domain chips, sort & view modes
   $("filter-domain").addEventListener("change", (e) => {
     BOARD_FILTERS.domain = e.target.value;
     renderBoardsGallery();
   });
+  if ($("domain-pills")) {
+    $("domain-pills").addEventListener("click", (e) => {
+      const chip = e.target.closest("[data-domain-val]");
+      if (!chip || chip.disabled) return;
+      const val = chip.dataset.domainVal;
+      BOARD_FILTERS.domain = BOARD_FILTERS.domain === val && val !== "all" ? "all" : val;
+      renderBoardsGallery();
+    });
+  }
   $("filter-status").addEventListener("change", (e) => {
     BOARD_FILTERS.status = e.target.value;
     renderBoardsGallery();
   });
+  if ($("status-pills")) {
+    $("status-pills").addEventListener("click", (e) => {
+      const seg = e.target.closest("[data-status-val]");
+      if (!seg) return;
+      BOARD_FILTERS.status = seg.dataset.statusVal;
+      renderBoardsGallery();
+    });
+  }
+  if ($("filter-sort")) {
+    $("filter-sort").addEventListener("change", (e) => {
+      BOARD_FILTERS.sort = e.target.value;
+      STATE.boardSort = BOARD_FILTERS.sort;
+      saveState(STATE);
+      renderBoardsGallery();
+    });
+  }
+  if ($("view-mode-group")) {
+    $("view-mode-group").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-view-mode]");
+      if (!btn) return;
+      STATE.boardViewMode = btn.dataset.viewMode;
+      saveState(STATE);
+      renderBoardsGallery();
+    });
+  }
   $("filter-board-search").addEventListener("input", (e) => {
     BOARD_FILTERS.q = e.target.value;
     renderBoardsGallery();
   });
+  if ($("btn-clear-board-search")) {
+    $("btn-clear-board-search").addEventListener("click", () => {
+      BOARD_FILTERS.q = "";
+      renderBoardsGallery();
+      $("filter-board-search").focus();
+    });
+  }
+  if ($("boards-results-bar")) {
+    $("boards-results-bar").addEventListener("click", (e) => {
+      const clr = e.target.closest("[data-clear-filter]");
+      if (clr) {
+        const key = clr.dataset.clearFilter;
+        if (key === "all") {
+          resetAllBoardFilters();
+        } else if (key === "q") {
+          BOARD_FILTERS.q = "";
+          renderBoardsGallery();
+        } else {
+          BOARD_FILTERS[key] = "all";
+          renderBoardsGallery();
+        }
+        return;
+      }
+      if (e.target.closest("#btn-random-filtered")) {
+        const { list } = getFilteredSortedBoards();
+        if (list.length > 0) {
+          const pick = list[Math.floor(Math.random() * list.length)];
+          openBoard(pick.id);
+        }
+      }
+    });
+  }
   $("boards-grid").addEventListener("click", (e) => {
+    const toggleMod = e.target.closest("[data-toggle-mod]");
+    if (toggleMod) {
+      const slug = toggleMod.dataset.toggleMod;
+      if (!STATE.collapsedModules) STATE.collapsedModules = {};
+      STATE.collapsedModules[slug] = !STATE.collapsedModules[slug];
+      saveState(STATE);
+      renderBoardsGallery();
+      return;
+    }
+    const randMod = e.target.closest("[data-random-mod]");
+    if (randMod) {
+      const slug = randMod.dataset.randomMod;
+      const pool = DATA.boards.filter((b) => b.topicSlug === slug);
+      if (pool.length > 0) {
+        openBoard(pool[Math.floor(Math.random() * pool.length)].id);
+      }
+      return;
+    }
+    if (e.target.closest("[data-reset-topic]")) {
+      BOARD_FILTERS.topic = "all";
+      renderBoardsGallery();
+      return;
+    }
+    if (e.target.closest("[data-clear-empty-filters]")) {
+      resetAllBoardFilters();
+      return;
+    }
     const card = e.target.closest("[data-board-id]");
     if (card) openBoard(card.dataset.boardId);
   });
@@ -2453,11 +3104,9 @@ function bindEvents() {
       .map((item) => ({ item, board }));
     exportAnkiTsv(pairs, `crs-${board.id}-kacirilan-${todayKey()}.tsv`);
   });
-  $("btn-next-board").addEventListener("click", () => {
-    const idx = DATA.boards.findIndex((b) => b.id === PLAY.boardId);
-    const next = DATA.boards[(idx + 1) % DATA.boards.length];
-    openBoard(next.id);
-  });
+  $("btn-next-board").addEventListener("click", () => stepAdjacentBoard(1));
+  if ($("btn-prev-board")) $("btn-prev-board").addEventListener("click", () => stepAdjacentBoard(-1));
+  if ($("btn-top-next-board")) $("btn-top-next-board").addEventListener("click", () => stepAdjacentBoard(1));
 
   $("rank-legend").addEventListener("click", (e) => {
     const capBtn = e.target.closest("[data-rank-cap]");
@@ -2683,9 +3332,44 @@ function bindEvents() {
     const tag = document.activeElement?.tagName;
     const isTyping = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
 
-    if (e.key === "/" && !isTyping && ACTIVE_TAB === "play") {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      if (ACTIVE_TAB === "boards") {
+        e.preventDefault();
+        const sb = $("filter-board-search");
+        if (sb) {
+          sb.focus();
+          sb.select();
+        }
+        return;
+      }
+      if (ACTIVE_TAB === "atlas") {
+        e.preventDefault();
+        $("atlas-search")?.focus();
+        return;
+      }
+    }
+
+    if (e.key === "/" && !isTyping) {
+      if (ACTIVE_TAB === "boards") {
+        e.preventDefault();
+        requestAnimationFrame(() => $("filter-board-search")?.focus());
+        return;
+      }
+      if (ACTIVE_TAB === "play") {
+        e.preventDefault();
+        requestAnimationFrame(() => $("recall-input").focus());
+        return;
+      }
+      if (ACTIVE_TAB === "atlas") {
+        e.preventDefault();
+        requestAnimationFrame(() => $("atlas-search")?.focus());
+        return;
+      }
+    }
+
+    if (ACTIVE_TAB === "play" && !EXAM.active && e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
       e.preventDefault();
-      requestAnimationFrame(() => $("recall-input").focus());
+      stepAdjacentBoard(e.key === "ArrowRight" ? 1 : -1);
       return;
     }
     if (ACTIVE_TAB === "srs" && !isTyping && SRS_SESSION.currentId) {
@@ -2701,6 +3385,19 @@ function bindEvents() {
       }
     }
   });
+
+  // Back-to-top floating button
+  const scrollBtn = $("btn-scroll-top");
+  if (scrollBtn) {
+    window.addEventListener(
+      "scroll",
+      () => {
+        scrollBtn.classList.toggle("hidden", (window.scrollY || 0) < 480);
+      },
+      { passive: true }
+    );
+    scrollBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+  }
 }
 
 init();
