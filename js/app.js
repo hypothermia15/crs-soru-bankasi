@@ -204,6 +204,7 @@ let PLAY = {
   boardId: null,
   prepared: [],
   foundIds: new Set(),
+  learnedIds: new Set(),
   hintLevels: new Map(), // itemId -> 1 | 2 | 3
   closeHintIds: new Set(),
   revealedAll: false,
@@ -647,10 +648,11 @@ function openBoard(boardId, opts = {}) {
   }
 
   stopTimer();
-  const saved = STATE.boardProgress[boardId] || { foundIds: [], bestScore: 0 };
+  const saved = STATE.boardProgress[boardId] || { foundIds: [], learnedIds: [], bestScore: 0 };
   const initialFound = isExam
     ? new Set(EXAM.foundByBoard[boardId] || [])
     : new Set(saved.foundIds || []);
+  const initialLearned = isExam ? new Set() : new Set(saved.learnedIds || []);
   const initialHints = isExam
     ? new Map(EXAM.hintLevelsByBoard[boardId] || [])
     : new Map();
@@ -659,6 +661,7 @@ function openBoard(boardId, opts = {}) {
     boardId,
     prepared: prepareBoardMatcher(board.items),
     foundIds: initialFound,
+    learnedIds: initialLearned,
     hintLevels: initialHints,
     closeHintIds: new Set(),
     revealedAll: false,
@@ -718,13 +721,31 @@ function openBoard(boardId, opts = {}) {
 
 function renderRankLegend(board) {
   const legend = $("rank-legend");
-  legend.innerHTML = DATA.meta.ranks
+  const rankCap = EXAM.active ? 5 : Number(STATE.targetRankMax) || 5;
+  const coreCount = board.items.filter((it) => it.rankOrder <= 2).length;
+  const specCount = board.items.filter((it) => it.rankOrder <= 3).length;
+
+  const focusHtml = EXAM.active
+    ? ""
+    : `
+      <div class="rank-focus-bar" role="group" aria-label="Öğrenme kademesi odağı">
+        <span class="rank-focus-lbl">Kademe Odağı:</span>
+        <button type="button" class="rank-focus-btn${rankCap === 5 ? " active" : ""}" data-rank-cap="5">Tümü (${board.itemCount})</button>
+        <button type="button" class="rank-focus-btn${rankCap === 2 ? " active" : ""}" data-rank-cap="2">Temel: İntörn+Asistan (${coreCount})</button>
+        <button type="button" class="rank-focus-btn${rankCap === 3 ? " active" : ""}" data-rank-cap="3">Uzmanlık: İntörn–Uzman (${specCount})</button>
+      </div>
+    `;
+
+  const pillsHtml = DATA.meta.ranks
     .map((r) => {
       const cnt = board.rankCounts[r.name] || 0;
       if (!cnt) return "";
-      return `<span class="rank-pill rank-${r.order}">${esc(r.name)} · ${cnt} madde (+${r.points}p)</span>`;
+      const dimmed = r.order > rankCap ? " rank-pill-dim" : "";
+      return `<span class="rank-pill rank-${r.order}${dimmed}">${esc(r.name)} · ${cnt} madde (+${r.points}p)</span>`;
     })
     .join("");
+
+  legend.innerHTML = `${focusHtml}<div class="rank-pills-row">${pillsHtml}</div>`;
 }
 
 function computeBoardScore(board, foundSet) {
@@ -738,13 +759,17 @@ function computeBoardScore(board, foundSet) {
 function persistBoardProgress(mergeOnly = false) {
   const board = BOARDS_BY_ID.get(PLAY.boardId);
   if (!board) return;
-  const prev = STATE.boardProgress[board.id] || { bestScore: 0, foundIds: [] };
+  const prev = STATE.boardProgress[board.id] || { bestScore: 0, foundIds: [], learnedIds: [] };
   const mergedSet = mergeOnly
     ? new Set([...(prev.foundIds || []), ...PLAY.foundIds])
     : new Set(PLAY.foundIds);
+  const mergedLearned = mergeOnly
+    ? new Set([...(prev.learnedIds || []), ...PLAY.learnedIds])
+    : new Set([...PLAY.learnedIds].filter((id) => !mergedSet.has(id)));
   const score = computeBoardScore(board, mergedSet);
   STATE.boardProgress[board.id] = {
     foundIds: [...mergedSet],
+    learnedIds: [...mergedLearned],
     bestScore: Math.max(prev.bestScore || 0, score),
     lastPlayed: new Date().toISOString(),
   };
@@ -756,14 +781,21 @@ function renderPlayState() {
   const board = BOARDS_BY_ID.get(PLAY.boardId);
   if (!board) return;
 
+  const rankCap = EXAM.active ? 5 : Number(STATE.targetRankMax) || 5;
+  const targetItems = board.items.filter((it) => it.rankOrder <= rankCap);
+  const targetTotal = targetItems.length || board.itemCount;
+  const targetDoneCount = targetItems.filter(
+    (it) => PLAY.foundIds.has(it.id) || PLAY.learnedIds.has(it.id)
+  ).length;
+
   const foundCount = PLAY.foundIds.size;
   const total = board.itemCount;
   const score = computeBoardScore(board, PLAY.foundIds);
-  const pct = Math.round((foundCount / total) * 100);
+  const pct = Math.round((targetDoneCount / targetTotal) * 100);
   const rank = getAcademicTitle(score, board.maxPoints, foundCount, total);
 
-  $("play-found-count").textContent = foundCount;
-  $("play-total-count").textContent = total;
+  $("play-found-count").textContent = rankCap < 5 ? targetDoneCount : foundCount + PLAY.learnedIds.size;
+  $("play-total-count").textContent = rankCap < 5 ? `${targetTotal} hedef` : total;
   $("play-score").textContent = score;
   $("play-max-score").textContent = board.maxPoints;
   $("play-progress-fill").style.width = `${pct}%`;
@@ -776,32 +808,38 @@ function renderPlayState() {
   container.innerHTML = board.items
     .map((it, idx) => {
       const isFound = PLAY.foundIds.has(it.id);
-      const isMissed = !isFound && PLAY.revealedAll;
-      const hintLevel = !isFound && !isMissed ? PLAY.hintLevels.get(it.id) || 0 : 0;
-      const isClose = !isFound && !isMissed && PLAY.closeHintIds.has(it.id);
+      const isLearned = !isFound && PLAY.learnedIds.has(it.id);
+      const isMissed = !isFound && !isLearned && PLAY.revealedAll;
+      const isOpened = isFound || isLearned || isMissed;
+      const isOptionalRank = !EXAM.active && it.rankOrder > rankCap && !isOpened;
+      const hintLevel = !isOpened ? PLAY.hintLevels.get(it.id) || 0 : 0;
+      const isClose = !isOpened && PLAY.closeHintIds.has(it.id);
       const justFound = PLAY.lastFoundId === it.id;
-      const isSeminarHidden = PLAY.seminarMode && !EXAM.active && !isFound && !isMissed;
+      const isSeminarHidden = PLAY.seminarMode && !EXAM.active && !isOpened;
 
       let cls = "answer-slot ";
       if (isFound) cls += "found-slot" + (justFound ? " just-found" : "");
+      else if (isLearned) cls += "learned-slot" + (justFound ? " just-found" : "");
       else if (isMissed) cls += "missed-slot";
       else {
         cls += "hidden-slot";
+        if (isOptionalRank) cls += " optional-rank-slot";
         if (isClose) cls += " close-hint-slot";
         if (isSeminarHidden) cls += " seminar-clickable";
       }
 
-      let interactiveAttrs = "";
-      if (isFound || isMissed) {
-        interactiveAttrs = `data-evidence-id="${esc(it.id)}" role="button" tabindex="0"`;
+      let interactiveAttrs = `id="slot-${esc(it.id)}"`;
+      if (isOpened) {
+        interactiveAttrs += ` data-evidence-id="${esc(it.id)}" role="button" tabindex="0"`;
       } else if (isSeminarHidden) {
-        interactiveAttrs = `data-seminar-reveal="${esc(it.id)}" role="button" tabindex="0" title="Seminerde açmak için tıklayın"`;
+        interactiveAttrs += ` data-seminar-reveal="${esc(it.id)}" role="button" tabindex="0" title="Seminerde açmak için tıklayın"`;
       }
 
       const inSrs = Boolean(STATE.srs[it.id]);
+      const srsBtnHtml = `<button type="button" class="slot-srs-btn${inSrs ? " active" : ""}" data-card-srs="${esc(it.id)}" title="SM-2 aralıklı tekrar kuyruğuna ekle / çıkar">${inSrs ? "🔁 Tekrarda" : "+ Tekrar"}</button>`;
 
       let bodyHtml = "";
-      if (isFound || isMissed) {
+      if (isOpened) {
         bodyHtml = `<div class="slot-body">${esc(it.yanit)}</div>`;
       } else if (hintLevel >= 3) {
         const safeQuote = buildSafeQuoteHint(it.alinti, it);
@@ -815,16 +853,21 @@ function renderPlayState() {
         const aliasNote = it.aliases.length > 0 ? `${it.aliases.length} eş anlamlı` : "tekil klinik terim";
         bodyHtml = `<div class="slot-hint-stage1">İpucu 1/3 · ${esc(it.kaynakTuru)} · ${aliasNote}</div>`;
       } else {
-        bodyHtml = `<div class="slot-hidden-placeholder">#${idx + 1} · ${
-          isSeminarHidden ? "Açmak için tıklayın" : "Gizli madde"
-        }</div>`;
+        const hiddenLbl = isSeminarHidden
+          ? "Açmak için tıklayın"
+          : isOptionalRank
+          ? "İleri kademe (isteğe bağlı)"
+          : "Gizli madde";
+        bodyHtml = `<div class="slot-hidden-placeholder">#${idx + 1} · ${hiddenLbl}</div>`;
       }
 
       let footHtml = "";
       if (isFound) {
-        footHtml = `<div class="slot-foot"><span>✓ Açıldı · Kaynak için tıklayın</span><span>${inSrs ? "🔁 Tekrarda" : esc(it.kaynakTuru)}</span></div>`;
+        footHtml = `<div class="slot-foot"><span>✓ Hatırlandı · Kaynak ↗</span>${srsBtnHtml}</div>`;
+      } else if (isLearned) {
+        footHtml = `<div class="slot-foot"><span>📖 Öğrenildi · Kaynak ↗</span>${srsBtnHtml}</div>`;
       } else if (isMissed) {
-        footHtml = `<div class="slot-foot"><span>Kaçırıldı · Kaynak için tıklayın</span><span>${inSrs ? "🔁 Tekrarda" : esc(it.kaynakTuru)}</span></div>`;
+        footHtml = `<div class="slot-foot"><span>Kaçırıldı · Kaynak ↗</span>${srsBtnHtml}</div>`;
       } else if (isSeminarHidden) {
         footHtml = `<div class="slot-foot"><span>${esc(it.kaynakTuru)}</span><span class="seminar-tap-hint">Tıkla &amp; Aç</span></div>`;
       } else {
@@ -832,8 +875,11 @@ function renderPlayState() {
         const hintBtnHtml =
           hintLevel < 3
             ? `<button type="button" class="slot-hint-btn" data-card-hint="${esc(it.id)}" title="Aşamalı güvenli ipucu aç">İpucu (${hintLevel}/3)</button>`
-            : `<span class="slot-hint-max">3/3 İpucu</span>`;
-        footHtml = `<div class="slot-foot">${closeTag}${hintBtnHtml}</div>`;
+            : `<span class="slot-hint-max">3/3</span>`;
+        const learnBtnHtml = !EXAM.active
+          ? `<button type="button" class="slot-learn-btn" data-learn-card="${esc(it.id)}" title="Diğer kartları bozmadan yalnızca bu kartı aç ve öğren">Öğren</button>`
+          : "";
+        footHtml = `<div class="slot-foot">${closeTag}<span class="slot-actions">${hintBtnHtml}${learnBtnHtml}</span></div>`;
       }
 
       return `
@@ -854,22 +900,28 @@ function renderPlayState() {
     if (foundCount === total) {
       setFeedback(`Bu panonun tamamını (%100) açtınız! Sonraki panoya geçebilirsiniz.`, "ok");
     }
-  } else if (foundCount === total || PLAY.revealedAll) {
-    showFinishBanner(board, foundCount, score, rank);
+  } else if (targetDoneCount === targetTotal || PLAY.revealedAll) {
+    showFinishBanner(board, foundCount, score, rank, rankCap, targetTotal);
   }
 }
 
-function showFinishBanner(board, foundCount, score, rank) {
+function showFinishBanner(board, foundCount, score, rank, rankCap = 5, targetTotal = board.itemCount) {
   stopTimer();
-  const missedCount = board.itemCount - foundCount;
+  const reviewCandidateIds = board.items
+    .filter((it) => !PLAY.foundIds.has(it.id) && (PLAY.revealedAll || PLAY.learnedIds.has(it.id)))
+    .map((it) => it.id);
   const banner = $("finish-banner");
   banner.classList.remove("hidden");
-  $("finish-summary").innerHTML =
-    missedCount === 0
-      ? `Tebrikler! <strong>${board.itemCount}/${board.itemCount}</strong> maddenin tamamını açtınız (<strong>${score} puan · ${esc(rank.title)}</strong>).`
-      : `Pano tamamlandı: <strong>${foundCount}/${board.itemCount}</strong> madde açıldı (<strong>${score} puan · ${esc(rank.title)}</strong>). Kaçırılan <strong>${missedCount}</strong> maddeyi kaynaklarıyla inceleyebilir, SM-2 tekrarına veya Anki'ye aktarabilirsiniz.`;
-  $("btn-enqueue-missed").classList.toggle("hidden", missedCount === 0);
-  $("btn-finish-anki").classList.toggle("hidden", missedCount === 0);
+
+  if (rankCap < 5 && !PLAY.revealedAll) {
+    $("finish-summary").innerHTML = `Hedef kademe tamamlandı! <strong>${targetTotal}</strong> hedef maddenin tamamını çalıştınız (<strong>${foundCount} hatırlandı · ${PLAY.learnedIds.size} öğrenildi · ${score} puan</strong>). İsterseniz üst kademe kartlarını da açarak inceleyebilirsiniz.`;
+  } else if (reviewCandidateIds.length === 0) {
+    $("finish-summary").innerHTML = `Tebrikler! <strong>${board.itemCount}/${board.itemCount}</strong> maddenin tamamını kendiniz hatırladınız (<strong>${score} puan · ${esc(rank.title)}</strong>).`;
+  } else {
+    $("finish-summary").innerHTML = `Pano tamamlandı: <strong>${foundCount}/${board.itemCount}</strong> madde hatırlandı (<strong>${score} puan · ${esc(rank.title)}</strong>). Öğrenilen/kaçırılan <strong>${reviewCandidateIds.length}</strong> maddeyi tek tıkla SM-2 tekrarına veya Anki'ye aktarabilirsiniz.`;
+  }
+  $("btn-enqueue-missed").classList.toggle("hidden", reviewCandidateIds.length === 0);
+  $("btn-finish-anki").classList.toggle("hidden", reviewCandidateIds.length === 0);
 }
 
 function setFeedback(text, kind) {
@@ -878,8 +930,30 @@ function setFeedback(text, kind) {
   el.className = "feedback-line" + (kind ? ` ${kind}` : "");
 }
 
+function setFeedbackHtml(html, kind) {
+  const el = $("recall-feedback");
+  el.innerHTML = html;
+  el.className = "feedback-line" + (kind ? ` ${kind}` : "");
+}
+
+function learnSingleCard(itemId) {
+  if (EXAM.active || PLAY.revealedAll) return;
+  const item = ITEMS_BY_ID.get(itemId);
+  if (!item || PLAY.foundIds.has(itemId) || PLAY.learnedIds.has(itemId)) return;
+  PLAY.learnedIds.add(itemId);
+  PLAY.lastFoundId = itemId;
+  PLAY.closeHintIds.delete(itemId);
+  persistBoardProgress(false);
+  setFeedback(
+    `📖 Öğrenildi: "${item.yanit}" (${item.kademe}) — Alıntı ve kaynak için karta tıklayın veya +Tekrar'a ekleyin.`,
+    "ok"
+  );
+  renderPlayState();
+}
+
 function recordFoundItem(item) {
   PLAY.foundIds.add(item.id);
+  PLAY.learnedIds.delete(item.id);
   PLAY.lastFoundId = item.id;
   PLAY.closeHintIds.delete(item.id);
   STATE.stats.totalRevealedCorrect = (STATE.stats.totalRevealedCorrect || 0) + 1;
@@ -887,6 +961,10 @@ function recordFoundItem(item) {
     if (!EXAM.foundByBoard[PLAY.boardId]) EXAM.foundByBoard[PLAY.boardId] = new Set();
     EXAM.foundByBoard[PLAY.boardId].add(item.id);
   }
+}
+
+function getAlreadyOpenedSet() {
+  return new Set([...PLAY.foundIds, ...PLAY.learnedIds]);
 }
 
 function handleRecallSubmit(e) {
@@ -899,17 +977,18 @@ function handleRecallSubmit(e) {
   const matchOpts = { flexible: STATE.flexibleMatch !== false };
 
   // 1. Try whole phrase first (protects answers that naturally include punctuation)
-  const fullRes = matchAnswer(raw, PLAY.prepared, PLAY.foundIds, matchOpts);
+  const fullRes = matchAnswer(raw, PLAY.prepared, getAlreadyOpenedSet(), matchOpts);
   if (fullRes.status === "match") {
     PLAY.closeHintIds.clear();
     recordFoundItem(fullRes.item);
     touchActivity(STATE, 1);
     persistBoardProgress(EXAM.active);
     input.value = "";
-    setFeedback(
-      `✓ Doğru! "${fullRes.item.yanit}" (${fullRes.item.kademe}, +${fullRes.item.points} puan)`,
-      "ok"
-    );
+    const prefix =
+      fullRes.matchedVia === "concept"
+        ? `✓ Doğru klinik kavram! Ana başlık: "${fullRes.item.yanit}"`
+        : `✓ Doğru! "${fullRes.item.yanit}"`;
+    setFeedback(`${prefix} (${fullRes.item.kademe}, +${fullRes.item.points} puan)`, "ok");
     renderPlayState();
     return;
   }
@@ -924,7 +1003,7 @@ function handleRecallSubmit(e) {
     let closeCandidate = null;
 
     for (const part of parts) {
-      const r = matchAnswer(part, PLAY.prepared, PLAY.foundIds, matchOpts);
+      const r = matchAnswer(part, PLAY.prepared, getAlreadyOpenedSet(), matchOpts);
       if (r.status === "match") {
         recordFoundItem(r.item);
         matched.push(r.item);
@@ -987,12 +1066,19 @@ function handleRecallSubmit(e) {
     );
     renderPlayState();
   } else if (fullRes.status === "close") {
-    PLAY.closeHintIds = new Set([fullRes.item.id]);
-    setFeedback(
-      `Çok yaklaştınız! İlgili ${fullRes.item.kademe} kartı panoda vurgulandı — bir kelime daha ekleyin veya karttaki İpucu'nu açın.`,
+    const item = fullRes.item;
+    PLAY.closeHintIds = new Set([item.id]);
+    const masked = esc(buildMaskedHint(item.yanit));
+    const learnBtn = !EXAM.active
+      ? ` <button type="button" class="inline-fb-btn" data-fb-learn="${esc(item.id)}">Öğren (Aç)</button>`
+      : "";
+    setFeedbackHtml(
+      `Çok yaklaştınız (${esc(item.kademe)})! Baş harfler: <code>${masked}</code> <button type="button" class="inline-fb-btn" data-fb-hint="${esc(item.id)}">Alıntı İpucu</button>${learnBtn}`,
       "warn"
     );
     renderPlayState();
+    const slotEl = document.getElementById(`slot-${item.id}`);
+    if (slotEl) slotEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
   } else {
     PLAY.closeHintIds.clear();
     setFeedback(`"${raw}" bu panodaki kalan maddelerle eşleşmedi.`, "err");
@@ -1005,7 +1091,7 @@ function handleRecallSubmit(e) {
 
 function advanceCardHint(itemId) {
   const board = BOARDS_BY_ID.get(PLAY.boardId);
-  if (!board || PLAY.revealedAll || PLAY.foundIds.has(itemId)) return;
+  if (!board || PLAY.revealedAll || PLAY.foundIds.has(itemId) || PLAY.learnedIds.has(itemId)) return;
   const item = board.items.find((x) => x.id === itemId);
   if (!item) return;
 
@@ -1036,13 +1122,29 @@ function handleGlobalHint() {
   const board = BOARDS_BY_ID.get(PLAY.boardId);
   if (!board || PLAY.revealedAll) return;
 
-  // Prefer unfound card with lowest hint level (0 -> 1 -> 2)
+  const rankCap = EXAM.active ? 5 : Number(STATE.targetRankMax) || 5;
+  // Prefer unfound target-rank card with lowest hint level (0 -> 1 -> 2)
   let candidate = null;
   for (let targetLvl = 0; targetLvl < 3; targetLvl++) {
     candidate = board.items.find(
-      (it) => !PLAY.foundIds.has(it.id) && (PLAY.hintLevels.get(it.id) || 0) === targetLvl
+      (it) =>
+        it.rankOrder <= rankCap &&
+        !PLAY.foundIds.has(it.id) &&
+        !PLAY.learnedIds.has(it.id) &&
+        (PLAY.hintLevels.get(it.id) || 0) === targetLvl
     );
     if (candidate) break;
+  }
+  if (!candidate) {
+    for (let targetLvl = 0; targetLvl < 3; targetLvl++) {
+      candidate = board.items.find(
+        (it) =>
+          !PLAY.foundIds.has(it.id) &&
+          !PLAY.learnedIds.has(it.id) &&
+          (PLAY.hintLevels.get(it.id) || 0) === targetLvl
+      );
+      if (candidate) break;
+    }
   }
   if (!candidate) {
     setFeedback("Tüm kalan maddeler için 3/3 ipuçları zaten açıldı.", "warn");
@@ -2299,6 +2401,7 @@ function bindEvents() {
   });
   $("btn-seminar-hide-all").addEventListener("click", () => {
     PLAY.foundIds.clear();
+    PLAY.learnedIds.clear();
     PLAY.hintLevels.clear();
     PLAY.closeHintIds.clear();
     PLAY.revealedAll = false;
@@ -2356,7 +2459,62 @@ function bindEvents() {
     openBoard(next.id);
   });
 
+  $("rank-legend").addEventListener("click", (e) => {
+    const capBtn = e.target.closest("[data-rank-cap]");
+    if (!capBtn || EXAM.active) return;
+    STATE.targetRankMax = Number(capBtn.dataset.rankCap) || 5;
+    saveState(STATE);
+    const board = BOARDS_BY_ID.get(PLAY.boardId);
+    if (board) {
+      renderRankLegend(board);
+      renderPlayState();
+      const lbl =
+        STATE.targetRankMax === 2
+          ? "Temel (İntörn + Asistan)"
+          : STATE.targetRankMax === 3
+          ? "Uzmanlık (İntörn – Uzman)"
+          : "Tüm Kademeler";
+      toast(`Kademe odağı: ${lbl}`);
+    }
+  });
+
+  $("recall-feedback").addEventListener("click", (e) => {
+    const hBtn = e.target.closest("[data-fb-hint]");
+    if (hBtn) {
+      const id = hBtn.dataset.fbHint;
+      PLAY.hintLevels.set(id, 2); // Jump straight to stage 3 quote hint on next advance
+      advanceCardHint(id);
+      return;
+    }
+    const lBtn = e.target.closest("[data-fb-learn]");
+    if (lBtn) {
+      learnSingleCard(lBtn.dataset.fbLearn);
+    }
+  });
+
   $("cards-board").addEventListener("click", (e) => {
+    const srsBtn = e.target.closest("[data-card-srs]");
+    if (srsBtn) {
+      e.stopPropagation();
+      const id = srsBtn.dataset.cardSrs;
+      if (STATE.srs[id]) {
+        delete STATE.srs[id];
+        saveState(STATE);
+        toast("Tekrar kuyruğundan çıkarıldı.");
+      } else {
+        enqueueItemsForSrs(STATE, [id]);
+        toast("SM-2 tekrar kuyruğuna eklendi.");
+      }
+      updateGlobalCounters();
+      renderPlayState();
+      return;
+    }
+    const learnBtn = e.target.closest("[data-learn-card]");
+    if (learnBtn) {
+      e.stopPropagation();
+      learnSingleCard(learnBtn.dataset.learnCard);
+      return;
+    }
     const hintBtn = e.target.closest("[data-card-hint]");
     if (hintBtn) {
       e.stopPropagation();

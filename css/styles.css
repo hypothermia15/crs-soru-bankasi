@@ -954,9 +954,49 @@ kbd {
 
 .rank-legend {
   display: flex;
+  flex-direction: column;
   gap: 8px;
-  flex-wrap: wrap;
   margin-bottom: 14px;
+}
+.rank-focus-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.rank-focus-lbl {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  margin-right: 2px;
+}
+.rank-focus-btn {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 99px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.rank-focus-btn:hover { border-color: var(--primary); color: var(--ink); }
+.rank-focus-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+[data-theme="dark"] .rank-focus-btn.active { color: #081517; }
+.rank-pills-row {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.rank-pill-dim {
+  opacity: 0.5;
 }
 
 .cards-board {
@@ -987,6 +1027,20 @@ kbd {
   cursor: pointer;
 }
 .answer-slot.found-slot:hover { transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+
+.answer-slot.learned-slot {
+  border-color: color-mix(in srgb, var(--primary) 50%, var(--border));
+  background: color-mix(in srgb, var(--primary-soft) 52%, var(--surface));
+  cursor: pointer;
+}
+.answer-slot.learned-slot:hover { transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+
+.answer-slot.optional-rank-slot {
+  opacity: 0.72;
+}
+.answer-slot.optional-rank-slot:hover {
+  opacity: 1;
+}
 
 .answer-slot.missed-slot {
   border-color: color-mix(in srgb, var(--warning) 45%, var(--border));
@@ -1555,6 +1609,51 @@ body.seminar-mode .answer-slot { min-height: 106px; padding: 15px 16px; }
 .close-pill {
   font-weight: 700;
   color: var(--warning);
+}
+.slot-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.slot-learn-btn,
+.slot-srs-btn,
+.inline-fb-btn {
+  appearance: none;
+  border: 1px solid color-mix(in srgb, var(--primary) 42%, var(--border-strong));
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 99px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.slot-learn-btn:hover,
+.slot-srs-btn:hover,
+.inline-fb-btn:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+[data-theme="dark"] .slot-learn-btn:hover,
+[data-theme="dark"] .slot-srs-btn:hover,
+[data-theme="dark"] .inline-fb-btn:hover {
+  color: #081517;
+}
+.slot-srs-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+[data-theme="dark"] .slot-srs-btn.active {
+  color: #081517;
+}
+.inline-fb-btn {
+  margin-left: 4px;
+  font-size: 11.5px;
+  padding: 2px 9px;
 }
 
 /* Karma Specialty Exam View */

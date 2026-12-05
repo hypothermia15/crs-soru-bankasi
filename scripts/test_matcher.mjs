@@ -158,6 +158,81 @@ for (const [bid, query] of [
 // Strict mode check: flexible:false rejects 4-char single root "uyku" on bp-1
 assert.notEqual(matchAnswer("uyku", prepBp1, new Set(), { flexible: false }).status, "match");
 
+// 3e. v4.2 Board-unique clinical quote concept & student colloquial tests
+for (const [bid, query, expectedSubstr] of [
+  ["psikoz-8", "okülojirik", "Akut distoni"],
+  ["psikoz-8", "tortikollis", "Akut distoni"],
+  ["psikoz-6", "tardif diskinezi", "AIMS"],
+  ["psikoz-6", "diskinezi", "AIMS"],
+  ["psikoz-6", "bel çevresi", "metabolik izlem"],
+  ["kl_uyku-1", "gece terörü", "NREM"],
+  ["kl_uyku-1", "pavor nocturnus", "NREM"],
+  ["kl_uyku-1", "alt ıslatma", "Enürezis"],
+  ["kl_uyku-1", "kaka kaçırma", "Enkoprezis"],
+  ["dep-1", "sinirlilik", "irritabilite"],
+  ["dep-1", "zevk alamama", "anhedoni"],
+]) {
+  const prep = prepareBoardMatcher(data.boards.find((b) => b.id === bid).items);
+  const res = matchAnswer(query, prep, new Set());
+  assert.equal(res.status, "match", `Colloquial/concept match failed: ${bid} "${query}" -> ${res.status}`);
+  assert.ok(
+    res.item.yanit.toLowerCase().includes(expectedSubstr.toLowerCase()),
+    `Expected "${expectedSubstr}" in "${res.item.yanit}" for query "${query}"`
+  );
+}
+
+// Cross-card quote collision guard: typing "lithium" twice on bp-11 must return "already", NOT unlock Ketiapin/Valproat
+{
+  const prepBp11 = prepareBoardMatcher(data.boards.find((b) => b.id === "bp-11").items);
+  const li1 = matchAnswer("lithium", prepBp11, new Set());
+  assert.equal(li1.status, "match");
+  const li2 = matchAnswer("lithium", prepBp11, new Set([li1.item.id]));
+  assert.equal(li2.status, "already", `Cross-card quote leak on bp-11: got ${li2.status} (${li2.item?.yanit})`);
+}
+
+// Academic/structural filler trap guard: none of these generic words may auto-unlock a card
+{
+  const prepPsik8 = prepareBoardMatcher(data.boards.find((b) => b.id === "psikoz-8").items);
+  for (const trap of [
+    "bozukluk", "belirti", "tedavi", "ilaç", "çocuk", "ergen", "çalışma",
+    "önerilir", "etkili", "onaylı", "standart", "program", "model", "eğitim", "kanser", "haloperid",
+  ]) {
+    const rt = matchAnswer(trap, prepPsik8, new Set());
+    assert.notEqual(rt.status, "match", `Trap word "${trap}" must never auto-match (${rt.item?.yanit})`);
+  }
+}
+
+// 3f. Global 1-2 word reachability audit across ALL 2,336 items
+{
+  let unreachable = 0;
+  for (const b of data.boards) {
+    const prep = prepareBoardMatcher(b.items);
+    for (const it of b.items) {
+      const words = it.yanit.replace(/[()\/,-]/g, " ").trim().split(/\s+/).filter((w) => w.length >= 2);
+      let ok = false;
+      for (const w of words) {
+        const r = matchAnswer(w, prep, new Set());
+        if (r.status === "match" && r.item.id === it.id) { ok = true; break; }
+      }
+      if (!ok) {
+        for (let i = 0; i + 1 < words.length; i++) {
+          const r = matchAnswer(`${words[i]} ${words[i + 1]}`, prep, new Set());
+          if (r.status === "match" && r.item.id === it.id) { ok = true; break; }
+        }
+      }
+      if (!ok) {
+        for (const a of it.aliases) {
+          const aw = a.trim().split(/\s+/).slice(0, 2).join(" ");
+          const r = matchAnswer(aw, prep, new Set());
+          if (r.status === "match" && r.item.id === it.id) { ok = true; break; }
+        }
+      }
+      if (!ok) unreachable++;
+    }
+  }
+  assert.equal(unreachable, 0, `${unreachable} items could not be unlocked with a 1-2 word slice!`);
+}
+
 // 4. Hint masking & spoiler-free quote hint + batch parsing
 const hint = buildMaskedHint("Okuma bozukluğu (disleksi)");
 assert.ok(hint.includes("••"), `Hint should mask characters: ${hint}`);

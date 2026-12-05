@@ -21,6 +21,7 @@ function defaultState() {
     theme: "light",
     fontScale: 1,
     flexibleMatch: true,
+    targetRankMax: 5,
     dailyGoal: 20,
     boardProgress: {}, // { [boardId]: { foundIds: [], bestScore: 0, bestFound: 0, completed: false, lastPlayed: ISO } }
     srs: {},           // { [itemId]: { ease: 2.5, interval: 0, reps: 0, lapses: 0, due: 'YYYY-MM-DD', lastReviewed: ISO } }

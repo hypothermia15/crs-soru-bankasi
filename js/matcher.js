@@ -38,6 +38,12 @@ const STRUCTURAL_WORDS = new Set([
   "yaklasim", "ilke", "ilkesi", "bulgu", "bulgusu", "kume", "kumesi",
   "varligi", "yoklugu", "once", "oncesi", "sonra", "sonrasi", "fazla", "uzun", "kisa",
   "yuksek", "dusuk", "agir", "hafif", "orta", "temel", "birinci", "ikinci", "basamak",
+  "calisma", "calismasi", "calismalar", "arastirma", "arastirmasi", "deneme", "denemesi",
+  "model", "modeli", "modelleri", "program", "programi", "egitim", "egitimi", "kuram", "kurami",
+  "hipotez", "hipotezi", "etkili", "etkin", "etkinlik", "etkinligi", "ustun", "ustunlugu",
+  "onay", "onayli", "standart", "altin", "secenek", "secenegi", "kullanimi", "kullanim",
+  "muayene", "muayenesi", "olcum", "olcumu", "tetkik", "tetkiki", "yontem", "yontemi",
+  "surec", "sureci", "derece", "derecesi", "duzey", "duzeyi", "oran", "orani", "kayip", "kaybi",
   "disorder", "syndrome", "symptom", "symptoms", "treatment", "therapy", "scale",
   "score", "child", "children", "adolescent", "pediatric", "clinical", "criteria",
 ]);
@@ -320,6 +326,25 @@ function tokenSimilar(uTok, cTok, flexible = true) {
   return 0;
 }
 
+const QUOTE_STOPWORDS = new Set([
+  ...STOPWORDS,
+  ...STRUCTURAL_WORDS,
+  "have", "been", "were", "was", "are", "is", "has", "had", "that", "this", "with", "from", "into",
+  "more", "than", "most", "some", "both", "each", "such", "only", "also", "very", "high", "higher",
+  "low", "lower", "significant", "significantly", "group", "groups", "study", "studies", "trial",
+  "trials", "randomized", "controlled", "double", "blind", "placebo", "meta", "analysis", "review",
+  "systematic", "recommended", "effective", "effectiveness", "efficacy", "safety", "response",
+  "rated", "tested", "commonly", "used", "long", "term", "short", "first", "second", "line",
+  "patients", "patient", "youth", "young", "people", "individuals", "associated", "compared",
+  "versus", "between", "among", "during", "after", "before", "early", "onset", "late", "years",
+  "olup", "gibi", "hem", "ise", "ancak", "fakat", "karsin", "ragmen", "sonucu", "nedeniyle",
+  "bagli", "uzerinde", "altinda", "sirasinda", "sonrasinda", "oncesinde", "tarafindan", "birlikte",
+  "duzenli", "belirgin", "siklikla", "genellikle", "ozellikle", "oraninda", "orani", "oranlari",
+  "duzeyi", "duzeyde", "siddeti", "siddetli", "kullanimi", "kullanan", "baslamadan", "degerlendiren",
+  "standart", "arastirmalarda", "calismalarda", "kilavuzlarda", "onerilir", "gostermistir",
+  "bulunmustur", "izlenir", "gerektirir", "azaltir", "artirir", "olمای", "olmamasi", "olmaksizin",
+]);
+
 function addDurationEquivalents(rawSet, text) {
   const n = normalizeText(text);
   const toks = tokenize(n).join(" ");
@@ -330,6 +355,15 @@ function addDurationEquivalents(rawSet, text) {
   if (/\b4 hafta\b/.test(toks)) rawSet.add("1 ay");
   if (/\b12 ay\b/.test(toks)) rawSet.add("1 yil");
   if (/\b1 yil\b/.test(toks)) rawSet.add("12 ay");
+  if (/\buyku teroru\b/.test(toks)) {
+    rawSet.add("gece teroru");
+    rawSet.add("pavor nocturnus");
+  }
+  if (/\bdikkatsizlik\b/.test(toks)) rawSet.add("dikkat daginikligi");
+  if (/\btrikotillomani\b/.test(toks)) rawSet.add("sac yolma");
+  if (/\bekskoriyasyon\b/.test(toks)) rawSet.add("deri yolma");
+  if (/\bruminasyon\b/.test(toks)) rawSet.add("gevis getirme");
+  if (/\benurezis\b/.test(toks)) rawSet.add("gece isemesi");
 }
 
 export function extractCandidates(item) {
@@ -402,15 +436,23 @@ export function prepareBoardMatcher(boardItems) {
   const entries = boardItems.map((item) => {
     const candidates = extractCandidates(item);
     const conceptKeys = new Set();
+    const primaryTokens = new Set();
     for (const c of candidates) {
       for (const t of c.tokens) {
         conceptKeys.add(tokenConceptKey(t));
+        if (t.length >= 3) primaryTokens.add(t);
       }
     }
+    const rawQuoteTokens = tokenize(normalizeText(item.alinti || "")).filter(
+      (t) => t.length >= 5 && !/^\d+$/.test(t) && !QUOTE_STOPWORDS.has(t)
+    );
     return {
       item,
       candidates,
       conceptKeys,
+      primaryTokens,
+      rawQuoteTokens,
+      quoteTokens: [],
       boardTokenFreq: null,
       boardSize: boardItems.length,
     };
@@ -423,8 +465,18 @@ export function prepareBoardMatcher(boardItems) {
       boardTokenFreq.set(k, (boardTokenFreq.get(k) || 0) + 1);
     }
   }
+  // Exclude tokens from quoteTokens if they belong to ANOTHER card's primary yanit/aliases on this board
   for (const e of entries) {
     e.boardTokenFreq = boardTokenFreq;
+    e.quoteTokens = e.rawQuoteTokens.filter((qt) => {
+      for (const other of entries) {
+        if (other === e) continue;
+        for (const pt of other.primaryTokens) {
+          if (tokenSimilar(qt, pt, false) >= 0.88) return false;
+        }
+      }
+      return true;
+    });
   }
   return entries;
 }
@@ -662,6 +714,47 @@ export function matchAnswer(rawInput, preparedItems, foundSet, options = {}) {
   if (bestFound.score >= 0.78) {
     return { status: "already", item: bestFound.item, score: bestFound.score };
   }
+
+  // Secondary Tier (Learning Mode): Board-unique clinical pearl in item.alinti
+  if (flexible && preparedItems.length > 1) {
+    const clinTokens = uTokens.filter(
+      (t) => t.length >= 5 && !/^\d+$/.test(t) && !QUOTE_STOPWORDS.has(t)
+    );
+    if (clinTokens.length >= 1) {
+      const quoteHitsAll = [];
+      const quoteHitsUnfound = [];
+      for (const entry of preparedItems) {
+        const pool = [...entry.primaryTokens, ...entry.quoteTokens];
+        let matched = 0;
+        for (const ut of clinTokens) {
+          if (pool.some((pt) => tokenSimilar(ut, pt, true) >= 0.88)) {
+            matched++;
+          }
+        }
+        if (matched === clinTokens.length) {
+          quoteHitsAll.push(entry.item);
+          if (!foundSet.has(entry.item.id)) quoteHitsUnfound.push(entry.item);
+        }
+      }
+      if (quoteHitsAll.length === 1) {
+        const target = quoteHitsAll[0];
+        if (foundSet.has(target.id)) {
+          return { status: "already", item: target, score: 0.8 };
+        }
+        return { status: "match", item: target, score: 0.8, matchedVia: "concept" };
+      }
+      if (quoteHitsUnfound.length >= 2 && quoteHitsUnfound.length <= 5 && bestUnfound.score < 0.55) {
+        return {
+          status: "ambiguous",
+          item: quoteHitsUnfound[0],
+          items: quoteHitsUnfound,
+          count: quoteHitsUnfound.length,
+          score: 0.6,
+        };
+      }
+    }
+  }
+
   if (bestUnfound.score >= 0.55) {
     if (closeUnfoundItems.length >= 2) {
       return {
