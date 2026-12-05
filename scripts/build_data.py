@@ -42,6 +42,24 @@ TOPIC_META = {
         "title": "Bipolar Bozukluk ve Yıkıcı Duygudurum Düzenleyememe Bozukluğu",
         "accent": "#0f766e",
     },
+    "dehb": {
+        "slug": "dehb",
+        "short": "DEHB",
+        "title": "Dikkat Eksikliği ve Hiperaktivite Bozukluğu (DEHB)",
+        "accent": "#0284c7",
+    },
+    "dep": {
+        "slug": "dep",
+        "short": "Depresyon & İntihar",
+        "title": "Depresyon ve İntihar Riski",
+        "accent": "#be123c",
+    },
+    "kaygi": {
+        "slug": "kaygi",
+        "short": "Kaygı, OKB & Tik",
+        "title": "Kaygı Bozuklukları, OKB ve Tik Bozuklukları",
+        "accent": "#7c3aed",
+    },
     "oob": {
         "slug": "oob",
         "short": "ÖÖB & Dil-Konuşma",
@@ -164,7 +182,7 @@ def build():
 
     payload = {
         "meta": {
-            "version": "2.0",
+            "version": "3.0",
             "boardCount": len(board_list),
             "itemCount": total_items,
             "topics": topics_out,

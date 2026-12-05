@@ -15,8 +15,9 @@ const dataPath = path.join(__dirname, "..", "data", "questions.json");
 const data = JSON.parse(fs.readFileSync(dataPath, "utf-8"));
 
 console.log(`Loaded ${data.meta.boardCount} boards, ${data.meta.itemCount} items`);
-assert.equal(data.meta.boardCount, 60);
-assert.equal(data.meta.itemCount, 1056);
+assert.equal(data.meta.boardCount, 90);
+assert.equal(data.meta.itemCount, 1536);
+assert.equal(data.meta.topics.length, 7);
 
 // 1. Turkish normalization tests
 assert.equal(normalizeText("İntörn / ŞİDDETLİ ÖĞRENME (Çocuk)"), "intorn siddetli ogrenme cocuk");
@@ -62,7 +63,7 @@ for (const bad of ["bozukluk", "belirti", "tedavi", "cocuk", "psikiyatrik", "ala
   assert.notEqual(res.status, "match", `Generic/unrelated word "${bad}" should not auto-match!`);
 }
 
-// 3. Every single one of the 1,056 items must match its own canonical yanit
+// 3. Every single one of the 1,536 items must match its own canonical yanit
 let selfMatchFailures = 0;
 for (const b of data.boards) {
   const prep = prepareBoardMatcher(b.items);
@@ -75,6 +76,23 @@ for (const b of data.boards) {
   }
 }
 assert.equal(selfMatchFailures, 0, `${selfMatchFailures} items failed self-matching`);
+
+// 3b. Smoke-check new modules (DEHB, Kaygi/OKB/Tik, Depresyon/Intihar)
+const dehb8 = data.boards.find((b) => b.id === "dehb-8");
+assert.ok(dehb8, "dehb-8 board must exist");
+const prepDehb8 = prepareBoardMatcher(dehb8.items);
+assert.equal(matchAnswer("metilfenidat", prepDehb8, new Set()).status, "match");
+assert.equal(matchAnswer("atomoksetin", prepDehb8, new Set()).status, "match");
+
+const kaygi7 = data.boards.find((b) => b.id === "kaygi-7");
+assert.ok(kaygi7, "kaygi-7 board must exist");
+const prepKaygi7 = prepareBoardMatcher(kaygi7.items);
+assert.equal(matchAnswer("ERP", prepKaygi7, new Set()).status, "match");
+
+const dep8 = data.boards.find((b) => b.id === "dep-8");
+assert.ok(dep8, "dep-8 board must exist");
+const prepDep8 = prepareBoardMatcher(dep8.items);
+assert.equal(matchAnswer("fluoksetin", prepDep8, new Set()).status, "match");
 
 // 4. Hint masking sanity
 const hint = buildMaskedHint("Okuma bozukluğu (disleksi)");
@@ -97,4 +115,4 @@ assert.equal(card.lapses, 1);
 assert.equal(getAcademicTitle(0, 500, 0, 18).title, "İntörn");
 assert.equal(getAcademicTitle(450, 500, 17, 18).title, "Profesör");
 
-console.log("ALL TESTS PASSED (1056/1056 self-match + Turkish clinical fuzzy matcher + SM-2)!");
+console.log(`ALL TESTS PASSED (${data.meta.itemCount}/${data.meta.itemCount} self-match + 7 modules + Turkish clinical fuzzy matcher + SM-2)!`);

@@ -21,6 +21,9 @@ import {
 
 const TOPIC_COLORS = {
   bp: "#0f766e",
+  dehb: "#0284c7",
+  dep: "#be123c",
+  kaygi: "#7c3aed",
   oob: "#1d4ed8",
   osb: "#b45309",
   zy: "#9a3412",
@@ -152,7 +155,7 @@ function updateGlobalCounters() {
     if ((bp.foundIds || []).length > 0) startedBoards++;
     for (const id of bp.foundIds || []) allFound.add(id);
   }
-  const totalItems = DATA?.meta?.itemCount || 1056;
+  const totalItems = DATA?.meta?.itemCount || 1536;
   const pct = totalItems > 0 ? Math.round((allFound.size / totalItems) * 100) : 0;
   $("hero-mastered").textContent = allFound.size;
   $("hero-boards-started").textContent = `${startedBoards} / ${DATA.meta.boardCount}`;
@@ -1153,7 +1156,7 @@ async function init() {
   applyFontScale(STATE.fontScale || 1);
 
   try {
-    const resp = await fetch("data/questions.json");
+    const resp = await fetch("data/questions.json?v=3");
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     DATA = await resp.json();
   } catch (err) {
