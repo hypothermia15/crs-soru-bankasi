@@ -2,48 +2,63 @@
 <html lang="tr" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>ÇRS Soru Bankası — Aktif Hatırlama ve Aralıklı Tekrar</title>
   <meta name="description" content="Çocuk ve Ergen Ruh Sağlığı ve Hastalıkları için 60 pano ve 1.056 kaynaklı maddeden oluşan etkileşimli aktif hatırlama, kademe oyunu ve SM-2 aralıklı tekrar platformu." />
+  <meta name="author" content="Doç. Dr. Miraç Barış Usta" />
+  <meta name="theme-color" content="#f7f5f0" />
+  <meta property="og:title" content="ÇRS Soru Bankası — Aktif Hatırlama ve SM-2 Aralıklı Tekrar" />
+  <meta property="og:description" content="60 klinik pano, 1.056 doğrulanmış kaynaklı madde, 5 akademik kademe ve SM-2 aralıklı tekrar motoru." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,500;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=3" />
 </head>
 <body>
   <header class="site-header">
     <div class="container header-inner">
-      <a href="#panolar" class="brand" id="brand-home">
-        <span class="brand-mark" aria-hidden="true">ÇRS</span>
-        <span class="brand-text">
-          <strong>ÇRS Soru Bankası</strong>
-          <small>Aktif Hatırlama · Aralıklı Tekrar</small>
-        </span>
-      </a>
+      <div class="header-left">
+        <a href="#panolar" class="brand" id="brand-home">
+          <span class="brand-mark" aria-hidden="true">ÇRS</span>
+          <span class="brand-text">
+            <strong>ÇRS Soru Bankası</strong>
+            <small>Aktif Hatırlama · Aralıklı Tekrar</small>
+          </span>
+        </a>
+      </div>
 
       <nav class="main-nav" aria-label="Ana menü">
-        <button class="nav-btn active" data-tab="boards">
+        <button type="button" class="nav-btn active" data-tab="boards">
           <span>Panolar</span>
           <span class="nav-pill" id="nav-boards-count">60</span>
         </button>
-        <button class="nav-btn" data-tab="srs">
-          <span>Aralıklı Tekrar</span>
+        <button type="button" class="nav-btn" data-tab="srs">
+          <span>Tekrar</span>
           <span class="nav-pill nav-pill-alert" id="nav-due-count">0</span>
         </button>
-        <button class="nav-btn" data-tab="atlas">
-          <span>Kaynaklı Atlas</span>
+        <button type="button" class="nav-btn" data-tab="atlas">
+          <span>Atlas</span>
           <span class="nav-pill" id="nav-items-count">1056</span>
         </button>
       </nav>
 
       <div class="header-actions">
         <div class="streak-chip" id="streak-chip" title="Ardışık çalışma günü">
-          <span class="streak-dot"></span>
+          <span class="streak-dot" aria-hidden="true"></span>
           <span id="streak-value">0 gün</span>
         </div>
-        <button class="icon-btn" id="theme-toggle" title="Tema değiştir" aria-label="Tema değiştir">
-          <span id="theme-icon">☾</span>
-        </button>
+        <div class="theme-group" role="group" aria-label="Okuma teması">
+          <button type="button" class="theme-btn active" data-set-theme="light" aria-pressed="true" title="Açık tema"><span aria-hidden="true">☀</span><span class="theme-lbl"> Açık</span></button>
+          <button type="button" class="theme-btn" data-set-theme="sepia" aria-pressed="false" title="Sepya tema"><span aria-hidden="true">◐</span><span class="theme-lbl"> Sepya</span></button>
+          <button type="button" class="theme-btn" data-set-theme="dark" aria-pressed="false" title="Koyu tema"><span aria-hidden="true">☾</span><span class="theme-lbl"> Koyu</span></button>
+        </div>
+        <button type="button" class="icon-btn font-btn" id="font-toggle" title="Yazı boyutunu büyüt / küçült" aria-label="Yazı boyutu">Aa</button>
       </div>
     </div>
   </header>
@@ -59,35 +74,38 @@
     <section class="tab-view hidden" id="view-boards">
       <div class="hero-strip">
         <div class="hero-copy">
-          <p class="eyebrow">Çocuk ve Ergen Ruh Sağlığı ve Hastalıkları · v2.0</p>
+          <p class="eyebrow">Çocuk ve Ergen Ruh Sağlığı ve Hastalıkları · Uzmanlık Hazırlığı</p>
           <h1>Klinik bilgiyi şıklardan değil, bellekten çağırın.</h1>
           <p class="hero-sub">
             4 temel konu, 9 klinik alan ve <strong>1.056 doğrulanmış kaynaklı madde</strong>. Her panoda
             <em>İntörn</em> düzeyinden <em>Profesör</em> düzeyine kadar terimleri yazarak açın, kaçırdıklarınızı tek tıkla SM-2 tekrar kuyruğuna ekleyin.
           </p>
-        </div>
-        <div class="hero-actions-card">
-          <button class="btn btn-primary btn-lg" id="btn-daily-board">
-            Günün Panosunu Aç
-          </button>
-          <button class="btn btn-secondary" id="btn-random-board">
-            Rastgele Pano Seç
-          </button>
-          <div class="mini-metrics">
-            <div>
-              <strong id="hero-mastered">0</strong>
-              <span>Açılan madde</span>
-            </div>
-            <div>
-              <strong id="hero-boards-started">0 / 60</strong>
-              <span>Çalışılan pano</span>
-            </div>
-            <div>
-              <strong id="hero-srs-due">0</strong>
-              <span>Bugün tekrar</span>
+          <div class="hero-cta-row">
+            <button type="button" class="btn btn-primary btn-lg" id="btn-daily-board">Günün Panosunu Aç</button>
+            <button type="button" class="btn btn-secondary btn-lg" id="btn-random-board">Rastgele Pano</button>
+          </div>
+          <div class="hero-metrics-bar">
+            <div class="hero-ring-wrap" id="hero-mastery-ring" aria-hidden="true"></div>
+            <div class="mini-metrics">
+              <div>
+                <strong id="hero-mastered">0</strong>
+                <span>Açılan madde</span>
+              </div>
+              <div>
+                <strong id="hero-boards-started">0 / 60</strong>
+                <span>Çalışılan pano</span>
+              </div>
+              <div>
+                <strong id="hero-srs-due">0</strong>
+                <span>Bugün tekrar</span>
+              </div>
             </div>
           </div>
         </div>
+        <figure class="hero-plate">
+          <img src="assets/img/kapak-levha.jpg" alt="Aktif hatırlama, 5 akademik kademe halkası ve SM-2 unutma eğrisi görsel levhası" width="1200" height="675" loading="eager" />
+          <figcaption>5 akademik kademe halkası · 4 çekirdek konu · SM-2 unutma eğrisi</figcaption>
+        </figure>
       </div>
 
       <div class="filter-bar">
@@ -112,14 +130,14 @@
     <!-- TAB 1B: ACTIVE BOARD PLAY VIEW -->
     <section class="tab-view hidden" id="view-play">
       <div class="play-topbar">
-        <button class="btn btn-ghost" id="btn-back-boards">← Tüm Panolar</button>
+        <button type="button" class="btn btn-ghost" id="btn-back-boards">← Tüm Panolar</button>
         <div class="play-topbar-right">
           <label class="timer-toggle" title="3 dakikalık süreli sınav modu">
             <input type="checkbox" id="toggle-timer" />
             <span>3 dk Süreli Mod</span>
           </label>
           <span class="timer-display hidden" id="timer-display">03:00</span>
-          <button class="btn btn-ghost btn-sm" id="btn-reset-board">Panoyu Sıfırla</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-board">Panoyu Sıfırla</button>
         </div>
       </div>
 
@@ -170,8 +188,8 @@
         <div class="finish-banner hidden" id="finish-banner">
           <div class="finish-summary" id="finish-summary"></div>
           <div class="finish-actions">
-            <button class="btn btn-primary btn-sm" id="btn-enqueue-missed">Kaçırılanları Tekrar Kuyruğuna Ekle</button>
-            <button class="btn btn-secondary btn-sm" id="btn-next-board">Sonraki Pano →</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-enqueue-missed">Kaçırılanları Tekrar Kuyruğuna Ekle</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-next-board">Sonraki Pano →</button>
           </div>
         </div>
       </div>
@@ -206,6 +224,8 @@
         </div>
       </div>
 
+      <div class="srs-forecast-card" id="srs-forecast-card"></div>
+
       <div class="srs-builder-card">
         <div class="srs-builder-head">
           <strong>Kuyruğa Yeni Kart Ekle</strong>
@@ -231,7 +251,7 @@
             <option value="20" selected>20 yeni kart</option>
             <option value="40">40 yeni kart</option>
           </select>
-          <button class="btn btn-primary" id="btn-srs-add-batch">Kuyruğa Ekle</button>
+          <button type="button" class="btn btn-primary" id="btn-srs-add-batch">Kuyruğa Ekle</button>
         </div>
         <div class="srs-builder-msg" id="srs-builder-msg"></div>
       </div>
@@ -250,12 +270,12 @@
           </p>
         </div>
         <div class="backup-actions">
-          <button class="btn btn-secondary btn-sm" id="btn-export-json">Yedek İndir (JSON)</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">Yedek İndir (JSON)</button>
           <label class="btn btn-secondary btn-sm file-btn">
             Yedek Yükle
             <input type="file" id="input-import-json" accept=".json,application/json" hidden />
           </label>
-          <button class="btn btn-outline-danger btn-sm" id="btn-clear-all">İlerlemeyi Sıfırla</button>
+          <button type="button" class="btn btn-outline-danger btn-sm" id="btn-clear-all">İlerlemeyi Sıfırla</button>
         </div>
       </div>
 
@@ -281,7 +301,7 @@
 
       <div class="atlas-list" id="atlas-list"></div>
       <div class="atlas-more-wrap">
-        <button class="btn btn-secondary hidden" id="btn-atlas-more">Daha Fazla Göster</button>
+        <button type="button" class="btn btn-secondary hidden" id="btn-atlas-more">Daha Fazla Göster</button>
       </div>
     </section>
   </main>
@@ -291,7 +311,7 @@
     <div class="modal-card">
       <div class="modal-header">
         <div class="modal-badges" id="modal-badges"></div>
-        <button class="icon-btn" id="modal-close" aria-label="Kapat">✕</button>
+        <button type="button" class="icon-btn" id="modal-close" aria-label="Kapat">✕</button>
       </div>
       <h3 class="modal-title" id="modal-title"></h3>
       <p class="modal-question" id="modal-question"></p>
@@ -317,8 +337,8 @@
       </div>
 
       <div class="modal-footer">
-        <button class="btn btn-secondary btn-sm" id="modal-srs-toggle"></button>
-        <button class="btn btn-primary btn-sm" id="modal-done-btn">Kapat</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="modal-srs-toggle"></button>
+        <button type="button" class="btn btn-primary btn-sm" id="modal-done-btn">Kapat</button>
       </div>
     </div>
   </div>
@@ -329,7 +349,7 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <div>
-        <strong>ÇRS Soru Bankası</strong> — Doç. Dr. Miraç Barış Usta (<a href="https://github.com/hypothermia15" target="_blank" rel="noopener noreferrer">hypothermia15</a>)
+        <strong>ÇRS Soru Bankası</strong> — Doç. Dr. Miraç Barış Usta (<a href="https://github.com/hypothermia15" target="_blank" rel="noopener noreferrer">hypothermia15</a>) · <a href="https://miracbarisusta.com/rehberler/">Tüm Rehberler</a>
       </div>
       <p class="disclaimer">
         Bu araç tıp öğrencileri, çocuk ve ergen psikiyatrisi asistanları ve hekimler için <strong>eğitim ve öz-değerlendirme</strong> amacıyla hazırlanmıştır; klinik tanı veya tedavi kararlarının yerine geçmez. Tüm ilerleme verileri yalnızca kendi tarayıcınızda (<code>localStorage</code>) saklanır.
@@ -337,6 +357,6 @@
     </div>
   </footer>
 
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=3"></script>
 </body>
 </html>

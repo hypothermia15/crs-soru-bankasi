@@ -6,6 +6,7 @@ import {
 } from "./matcher.js";
 import {
   todayKey,
+  addDaysKey,
   loadState,
   saveState,
   touchActivity,
@@ -90,11 +91,50 @@ function toast(msg) {
   }, 2600);
 }
 
+const THEME_META = { light: "#f7f5f0", sepia: "#f3ead8", dark: "#0e141a" };
+const FONT_SCALES = [1, 1.1, 1.2];
+
 function applyTheme(theme) {
-  STATE.theme = theme === "dark" ? "dark" : "light";
-  document.documentElement.setAttribute("data-theme", STATE.theme);
-  $("theme-icon").textContent = STATE.theme === "dark" ? "☀" : "☾";
+  const valid = theme === "dark" || theme === "sepia" ? theme : "light";
+  STATE.theme = valid;
+  document.documentElement.setAttribute("data-theme", valid);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", THEME_META[valid]);
+  document.querySelectorAll("[data-set-theme]").forEach((btn) => {
+    const active = btn.dataset.setTheme === valid;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
   saveState(STATE);
+}
+
+function applyFontScale(scale) {
+  const val = FONT_SCALES.includes(Number(scale)) ? Number(scale) : 1;
+  STATE.fontScale = val;
+  document.documentElement.style.setProperty("--font-scale", String(val));
+  const btn = $("font-toggle");
+  if (btn) {
+    btn.classList.toggle("scaled", val > 1);
+    btn.title = `Yazı boyutu: %${Math.round(val * 100)} (değiştirmek için tıklayın)`;
+  }
+  saveState(STATE);
+}
+
+function renderMasteryRingSvg(pct, size = 66, strokeWidth = 6) {
+  const r = (size - strokeWidth) / 2;
+  const circ = 2 * Math.PI * r;
+  const clamped = Math.max(0, Math.min(100, pct));
+  const offset = circ * (1 - clamped / 100);
+  const cx = size / 2;
+  return `
+    <svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="Genel hakimiyet yüzde ${clamped}">
+      <circle cx="${cx}" cy="${cx}" r="${r.toFixed(1)}" fill="none" stroke="var(--border-strong)" stroke-opacity="0.45" stroke-width="${strokeWidth}" />
+      <circle cx="${cx}" cy="${cx}" r="${r.toFixed(1)}" fill="none" stroke="var(--primary)" stroke-width="${strokeWidth}"
+        stroke-linecap="round" stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"
+        transform="rotate(-90 ${cx} ${cx})" />
+      <text x="${cx}" y="${cx + 4}" text-anchor="middle" fill="var(--ink)" font-family="var(--font-mono)" font-size="${size > 80 ? 18 : 13}" font-weight="700">%${clamped}</text>
+    </svg>
+  `;
 }
 
 function updateGlobalCounters() {
@@ -108,13 +148,17 @@ function updateGlobalCounters() {
   // Hero metrics
   const allFound = new Set();
   let startedBoards = 0;
-  for (const [bid, bp] of Object.entries(STATE.boardProgress)) {
+  for (const [, bp] of Object.entries(STATE.boardProgress)) {
     if ((bp.foundIds || []).length > 0) startedBoards++;
     for (const id of bp.foundIds || []) allFound.add(id);
   }
+  const totalItems = DATA?.meta?.itemCount || 1056;
+  const pct = totalItems > 0 ? Math.round((allFound.size / totalItems) * 100) : 0;
   $("hero-mastered").textContent = allFound.size;
   $("hero-boards-started").textContent = `${startedBoards} / ${DATA.meta.boardCount}`;
   $("hero-srs-due").textContent = dueIds.length;
+  const ringEl = $("hero-mastery-ring");
+  if (ringEl) ringEl.innerHTML = renderMasteryRingSvg(pct, 64, 5.5);
 }
 
 function switchTab(tab) {
@@ -536,8 +580,110 @@ function refreshSrsKpis() {
   updateGlobalCounters();
 }
 
+function renderSrsForecast() {
+  const host = $("srs-forecast-card");
+  if (!host) return;
+  const today = todayKey();
+  const buckets = [];
+  for (let d = 0; d < 7; d++) {
+    const key = addDaysKey(d);
+    buckets.push({
+      key,
+      label: d === 0 ? "Bugün" : `+${d}g`,
+      count: 0,
+      isToday: d === 0,
+    });
+  }
+  let laterCount = 0;
+  for (const card of Object.values(STATE.srs)) {
+    if (!card?.due) continue;
+    if (card.due <= today) {
+      buckets[0].count++;
+    } else {
+      const hit = buckets.find((b, idx) => idx > 0 && b.key === card.due);
+      if (hit) hit.count++;
+      else laterCount++;
+    }
+  }
+  buckets.push({ key: "later", label: "7g+", count: laterCount, isLater: true });
+
+  const maxVal = Math.max(1, ...buckets.map((b) => b.count));
+  const W = 640, H = 126, padL = 24, padR = 24, baseY = 96, maxBarH = 66;
+  const step = (W - padL - padR) / buckets.length;
+  const barW = Math.min(46, step * 0.56);
+
+  const barsSvg = buckets
+    .map((b, idx) => {
+      const cx = padL + idx * step + step / 2;
+      const x = cx - barW / 2;
+      const bh = b.count > 0 ? Math.max(8, Math.round((b.count / maxVal) * maxBarH)) : 4;
+      const y = baseY - bh;
+      const fill = b.isToday
+        ? (b.count > 0 ? "var(--warning)" : "var(--border-strong)")
+        : b.isLater
+        ? "var(--success)"
+        : b.count > 0
+        ? "var(--primary)"
+        : "var(--border)";
+      return `
+        <g>
+          <rect x="${x.toFixed(1)}" y="${y}" width="${barW.toFixed(1)}" height="${bh}" rx="6" fill="${fill}" fill-opacity="${b.count > 0 ? 0.88 : 0.45}"/>
+          <text x="${cx.toFixed(1)}" y="${y - 6}" text-anchor="middle" fill="${b.count > 0 ? "var(--ink)" : "var(--muted)"}" font-family="var(--font-mono)" font-size="11.5" font-weight="700">${b.count}</text>
+          <text x="${cx.toFixed(1)}" y="${baseY + 18}" text-anchor="middle" fill="var(--muted)" font-family="var(--font-sans)" font-size="11" font-weight="${b.isToday ? 700 : 500}">${esc(b.label)}</text>
+        </g>
+      `;
+    })
+    .join("");
+
+  const totalQ = Object.keys(STATE.srs).length;
+  host.innerHTML = `
+    <div class="srs-forecast-head">
+      <strong>7 Günlük SM-2 Tekrar Yükü Dağılımı</strong>
+      <span class="muted">${totalQ === 0 ? "Henüz kuyrukta kart yok — tek tıkla hızlı başlangıç destesi ekleyin" : `${totalQ} aktif kartın önümüzdeki haftaya dağılımı`}</span>
+    </div>
+    <svg class="srs-forecast-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="7 günlük aralıklı tekrar yükü grafiği">
+      <line x1="${padL}" y1="${baseY}" x2="${W - padR}" y2="${baseY}" stroke="var(--border-strong)" stroke-width="1"/>
+      ${barsSvg}
+    </svg>
+    <div class="srs-quick-presets">
+      <span>Hızlı Deste:</span>
+      <button type="button" class="btn btn-secondary btn-sm" data-srs-preset="asistan">+ 10 Asistan Temel Kartı</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-srs-preset="farmako">+ 10 Tedavi &amp; Farmakoloji</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-srs-preset="uzman">+ 10 Uzman / Doçent Kartı</button>
+    </div>
+  `;
+  host.querySelectorAll("[data-srs-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => handleSrsPreset(btn.dataset.srsPreset));
+  });
+}
+
+function handleSrsPreset(kind) {
+  const pool = [];
+  for (const b of DATA.boards) {
+    for (const it of b.items) {
+      if (STATE.srs[it.id]) continue;
+      if (kind === "asistan" && (it.kademe === "İntörn" || it.kademe === "Asistan")) pool.push(it.id);
+      else if (kind === "farmako" && /tedavi|farmak|ilaç/i.test(`${b.alan} ${b.soru}`)) pool.push(it.id);
+      else if (kind === "uzman" && (it.kademe === "Uzman" || it.kademe === "Doçent")) pool.push(it.id);
+    }
+  }
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const picked = pool.slice(0, 10);
+  if (picked.length === 0) {
+    toast("Bu hazır destede kuyruğa eklenmemiş yeni kart kalmadı.");
+    return;
+  }
+  enqueueItemsForSrs(STATE, picked);
+  toast(`${picked.length} yeni kart tekrar kuyruğunuza eklendi.`);
+  renderSrsView();
+}
+
 function renderSrsView() {
   refreshSrsKpis();
+  renderSrsForecast();
   const due = getDueSrsIds(STATE);
   SRS_SESSION.queue = due;
   if (!SRS_SESSION.currentId || !due.includes(SRS_SESSION.currentId)) {
@@ -704,6 +850,7 @@ function rateCurrentSrs(quality) {
   SRS_SESSION.typedStatus = null;
 
   refreshSrsKpis();
+  renderSrsForecast();
   renderSrsStage();
 }
 
@@ -741,9 +888,14 @@ function handleAddSrsBatch() {
 
 function renderAnalytics() {
   const allFound = new Set();
-  for (const bp of Object.values(STATE.boardProgress)) {
-    for (const id of bp.foundIds || []) allFound.add(id);
+  let completedBoards = 0;
+  for (const b of DATA.boards) {
+    const bp = STATE.boardProgress[b.id];
+    const cnt = (bp?.foundIds || []).length;
+    if (b.itemCount > 0 && cnt / b.itemCount >= 0.8) completedBoards++;
+    for (const id of bp?.foundIds || []) allFound.add(id);
   }
+  const overallPct = DATA.meta.itemCount ? Math.round((allFound.size / DATA.meta.itemCount) * 100) : 0;
 
   const byTopic = DATA.meta.topics.map((t) => {
     let found = 0;
@@ -751,7 +903,7 @@ function renderAnalytics() {
       if (b.topicSlug !== t.slug) continue;
       for (const it of b.items) if (allFound.has(it.id)) found++;
     }
-    return { label: t.short, found, total: t.itemCount };
+    return { slug: t.slug, label: t.short, found, total: t.itemCount, color: TOPIC_COLORS[t.slug] || "var(--primary)" };
   });
 
   const byRank = DATA.meta.ranks.map((r) => {
@@ -759,32 +911,63 @@ function renderAnalytics() {
     for (const it of ITEMS_BY_ID.values()) {
       if (it.kademe === r.name && allFound.has(it.id)) found++;
     }
-    return { label: r.name, found, total: r.count };
+    return { name: r.name, order: r.order, label: r.name, found, total: r.count, color: `var(--rank-${r.order})` };
   });
 
-  const renderBars = (rows) =>
+  const renderClickableBars = (rows, filterAttr) =>
     rows
       .map((r) => {
         const pct = r.total ? Math.round((r.found / r.total) * 100) : 0;
+        const val = filterAttr === "topic" ? r.slug : r.name;
         return `
-          <div class="stat-row">
+          <button type="button" class="stat-row-btn" data-analytics-${filterAttr}="${esc(val)}" title="Atlası bu gruba göre filtrele">
             <div class="stat-row-top"><span>${esc(r.label)}</span><span>${r.found} / ${r.total} (${pct}%)</span></div>
-            <div class="mini-bar"><div class="mini-bar-fill" style="width:${pct}%"></div></div>
-          </div>
+            <div class="mini-bar"><div class="mini-bar-fill" style="width:${pct}%;background:${r.color}"></div></div>
+          </button>
         `;
       })
       .join("");
 
-  $("analytics-grid").innerHTML = `
+  const grid = $("analytics-grid");
+  grid.innerHTML = `
+    <div class="analytics-card">
+      <h3>Genel Hakimiyet Özeti</h3>
+      <div class="analytics-ring-body">
+        ${renderMasteryRingSvg(overallPct, 96, 8)}
+        <div class="analytics-ring-stats">
+          <div class="analytics-mini-stat"><span>Açılan madde</span><b>${allFound.size} / ${DATA.meta.itemCount}</b></div>
+          <div class="analytics-mini-stat"><span>Tamamlanan pano</span><b>${completedBoards} / ${DATA.meta.boardCount}</b></div>
+          <div class="analytics-mini-stat"><span>Toplam SM-2 tekrar</span><b>${STATE.stats.totalReviews || 0}</b></div>
+          <div class="analytics-mini-stat"><span>Ardışık gün</span><b>${STATE.stats.streakDays || 0} gün</b></div>
+        </div>
+      </div>
+    </div>
     <div class="analytics-card">
       <h3>Konulara Göre Hakimiyet</h3>
-      ${renderBars(byTopic)}
+      ${renderClickableBars(byTopic, "topic")}
     </div>
     <div class="analytics-card">
-      <h3>Akademik Kademeye Göre Hakimiyet</h3>
-      ${renderBars(byRank)}
+      <h3>Akademik Kademe Merdiveni</h3>
+      ${renderClickableBars(byRank, "rank")}
     </div>
   `;
+
+  grid.querySelectorAll("[data-analytics-topic]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      ATLAS_FILTERS.topic = btn.dataset.analyticsTopic;
+      $("atlas-topic").value = ATLAS_FILTERS.topic;
+      ATLAS_LIMIT = 40;
+      renderAtlasList();
+    });
+  });
+  grid.querySelectorAll("[data-analytics-rank]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      ATLAS_FILTERS.rank = btn.dataset.analyticsRank;
+      $("atlas-rank").value = ATLAS_FILTERS.rank;
+      ATLAS_LIMIT = 40;
+      renderAtlasList();
+    });
+  });
 }
 
 function renderAtlasList() {
@@ -902,6 +1085,7 @@ function closeEvidenceModal() {
 
 async function init() {
   applyTheme(STATE.theme || "light");
+  applyFontScale(STATE.fontScale || 1);
 
   try {
     const resp = await fetch("data/questions.json");
@@ -943,8 +1127,14 @@ function bindEvents() {
     e.preventDefault();
     switchTab("boards");
   });
-  $("theme-toggle").addEventListener("click", () => {
-    applyTheme(STATE.theme === "dark" ? "light" : "dark");
+  document.querySelectorAll("[data-set-theme]").forEach((btn) => {
+    btn.addEventListener("click", () => applyTheme(btn.dataset.setTheme));
+  });
+  $("font-toggle").addEventListener("click", () => {
+    const idx = FONT_SCALES.indexOf(Number(STATE.fontScale) || 1);
+    const next = FONT_SCALES[(idx + 1) % FONT_SCALES.length];
+    applyFontScale(next);
+    toast(`Yazı boyutu: %${Math.round(next * 100)}`);
   });
 
   // Hero actions
@@ -1088,6 +1278,7 @@ function bindEvents() {
       STATE = parseImportedProgress(text);
       saveState(STATE);
       applyTheme(STATE.theme);
+      applyFontScale(STATE.fontScale || 1);
       updateGlobalCounters();
       renderAnalytics();
       renderAtlasList();
@@ -1102,6 +1293,7 @@ function bindEvents() {
     localStorage.removeItem("crs_soru_bankasi_v2");
     STATE = loadState();
     applyTheme(STATE.theme);
+    applyFontScale(STATE.fontScale || 1);
     updateGlobalCounters();
     renderAnalytics();
     renderAtlasList();
@@ -1140,7 +1332,7 @@ function bindEvents() {
 
     if (e.key === "/" && !isTyping && ACTIVE_TAB === "play") {
       e.preventDefault();
-      $("recall-input").focus();
+      requestAnimationFrame(() => $("recall-input").focus());
       return;
     }
     if (ACTIVE_TAB === "srs" && !isTyping && SRS_SESSION.currentId) {
