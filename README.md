@@ -26,7 +26,7 @@ Her madde beş akademik kademeden birine atanmıştır: **İntörn** (+10p), **A
 * **Günün Panosu & İsteğe Bağlı 3 dk Süreli Mod:** Günlük rutin çalışma veya hızlı sınav simülasyonu.
 * **SM-2 Aralıklı Tekrar Motoru:** Panolarda kaçırılan maddeler tek tıkla tekrar kuyruğuna aktarılır; ayrıca konu, alan ve kademeye göre özel tekrar desteleri oluşturulabilir (`Space` ile kart çevirme, `1–4` ile puanlama).
 * **Kaynaklı Atlas & İlerleme Analizi:** 1.056 maddenin tamamında anlık arama, konu/kademe hakimiyet grafikleri ve JSON yedek alma/geri yükleme.
-* **Açık / Koyu Tema & Mobil Uyum:** Klinik nöbetlerde ve küçük ekranlarda rahat okuma.
+* **Açık / Sepya / Koyu Tema, `Aa` Yazı Boyutu & Mobil Uyum:** Klinik nöbetlerde ve küçük ekranlarda rahat okuma.
 
 ---
 

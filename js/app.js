@@ -159,6 +159,55 @@ function updateGlobalCounters() {
   $("hero-srs-due").textContent = dueIds.length;
   const ringEl = $("hero-mastery-ring");
   if (ringEl) ringEl.innerHTML = renderMasteryRingSvg(pct, 64, 5.5);
+
+  renderHeroScope(allFound);
+}
+
+function renderHeroScope(allFoundSet) {
+  const grid = $("hero-topics-grid");
+  if (grid && DATA?.meta?.topics) {
+    const foundByTopic = new Map();
+    for (const b of DATA.boards) {
+      const prog = STATE.boardProgress[b.id];
+      const cnt = (prog?.foundIds || []).length;
+      if (cnt > 0) {
+        foundByTopic.set(b.topicSlug, (foundByTopic.get(b.topicSlug) || 0) + cnt);
+      }
+    }
+    grid.innerHTML = DATA.meta.topics
+      .map((t) => {
+        const color = TOPIC_COLORS[t.slug] || t.accent || "#0f766e";
+        const found = foundByTopic.get(t.slug) || 0;
+        const pct = t.itemCount > 0 ? Math.round((found / t.itemCount) * 100) : 0;
+        const isActive = BOARD_FILTERS.topic === t.slug;
+        return `
+          <button type="button" class="hero-topic-card${isActive ? " active" : ""}" data-hero-topic="${esc(t.slug)}" title="${esc(t.title)}">
+            <span class="hero-topic-top">
+              <span class="hero-topic-dot" style="background:${color}"></span>
+              <span class="hero-topic-name">${esc(t.short)}</span>
+            </span>
+            <span class="hero-topic-meta">
+              <span>${t.boardCount} pano · ${t.itemCount} madde</span>
+              <span>%${pct}</span>
+            </span>
+            <span class="hero-topic-bar"><span style="width:${pct}%;background:${color}"></span></span>
+          </button>
+        `;
+      })
+      .join("");
+  }
+
+  const rankStrip = $("hero-rank-strip");
+  if (rankStrip && DATA?.meta?.ranks && !rankStrip.dataset.rendered) {
+    const pills = DATA.meta.ranks
+      .map(
+        (r) =>
+          `<span class="rank-ladder-pill r${r.order}">${esc(r.name)} <b>+${r.points}p</b> <span>(${r.count})</span></span>`
+      )
+      .join("");
+    rankStrip.innerHTML = `<div class="rank-ladder-pills">${pills}</div><span class="rank-ladder-note">Birebir alıntı &amp; DOI/PMID · Veriler tarayıcınızda saklanır</span>`;
+    rankStrip.dataset.rendered = "1";
+  }
 }
 
 function switchTab(tab) {
@@ -204,6 +253,22 @@ function initFiltersUI() {
   makePill("all", "Tümü", DATA.meta.boardCount, null);
   for (const t of DATA.meta.topics) {
     makePill(t.slug, t.short, t.boardCount, TOPIC_COLORS[t.slug] || t.accent);
+  }
+
+  // Topic pills & Hero scope cards share filter state
+  const heroGrid = $("hero-topics-grid");
+  if (heroGrid) {
+    heroGrid.addEventListener("click", (e) => {
+      const card = e.target.closest("[data-hero-topic]");
+      if (!card) return;
+      const slug = card.dataset.heroTopic;
+      BOARD_FILTERS.topic = BOARD_FILTERS.topic === slug ? "all" : slug;
+      $("topic-pills")
+        .querySelectorAll(".topic-pill")
+        .forEach((p) => p.classList.toggle("active", p.dataset.topic === BOARD_FILTERS.topic));
+      renderBoardsGallery();
+      $("boards-grid").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
   }
 
   // Domain selects
