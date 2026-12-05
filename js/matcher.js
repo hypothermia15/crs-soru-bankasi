@@ -51,6 +51,7 @@ const STRUCTURAL_WORDS = new Set([
 // Curated 3-letter Turkish clinical roots allowed to match their inflected forms (e.g. yas -> yasindan)
 const SHORT_TURKISH_ROOTS = new Set([
   "yas", "gun", "tik", "dil", "goz", "kan", "kas", "ses", "doz", "gen", "kod", "cyp", "tsh", "ekg", "eeg", "mrg", "ekt", "bdt", "dbt", "fbt", "okb", "osb", "yab", "nms", "dup", "cos", "chr", "lai", "vki", "bmi", "odd", "ocd", "asd", "gad", "sld", "cbt", "ect", "rem",
+  "nac", "cim", "bep", "ram", "tck", "tmk", "pdi", "cdi", "nnt", "nnh", "ppv", "npv", "wmi", "psi", "vci", "aai", "abc", "cpp", "ipt", "pmt", "mbc",
 ]);
 
 const UNIT_WORDS = new Set([
@@ -364,6 +365,11 @@ function addDurationEquivalents(rawSet, text) {
   if (/\bekskoriyasyon\b/.test(toks)) rawSet.add("deri yolma");
   if (/\bruminasyon\b/.test(toks)) rawSet.add("gevis getirme");
   if (/\benurezis\b/.test(toks)) rawSet.add("gece isemesi");
+  if (/\byabanci durum\b/.test(toks)) rawSet.add("yabanci ortam");
+  if (/\byabanci ortam\b/.test(toks)) rawSet.add("yabanci durum");
+  if (/\bbakima veren odakli yapay\b/.test(toks) || /\bfdia\b/.test(toks)) rawSet.add("munchausen");
+  if (/\bguvenlik plani\b/.test(toks)) rawSet.add("safety plan");
+  if (/\bmotivasyonel gorusme\b/.test(toks)) rawSet.add("motivational interviewing");
 }
 
 export function extractCandidates(item) {
@@ -797,16 +803,27 @@ export function buildMaskedHint(yanit) {
 export function buildSafeQuoteHint(alinti, item) {
   if (!alinti) return "";
   const redactStems = new Set();
+  const redactExact = new Set();
   const sources = [item?.yanit || "", ...(item?.aliases || [])];
   for (const s of sources) {
     for (const tok of tokenize(normalizeText(s))) {
       if (tok.length >= 4 && !STRUCTURAL_WORDS.has(tok)) {
         redactStems.add(tok.slice(0, Math.min(tok.length, 6)));
+      } else if (
+        tok.length >= 2 &&
+        !/^\d+$/.test(tok) &&
+        !STOPWORDS.has(tok) &&
+        !STRUCTURAL_WORDS.has(tok) &&
+        !UNIT_WORDS.has(tok)
+      ) {
+        redactExact.add(tok);
       }
     }
   }
   const masked = alinti.replace(/[A-Za-zÇĞİÖŞÜçğıöşü0-9-]+/g, (word) => {
     const nw = normalizeText(word);
+    if (!nw) return word;
+    if (redactExact.has(nw)) return "[•••]";
     if (nw.length < 4) return word;
     for (const stem of redactStems) {
       if (nw.startsWith(stem) || (stem.length >= 5 && nw.includes(stem))) {
@@ -815,7 +832,40 @@ export function buildSafeQuoteHint(alinti, item) {
     }
     return word;
   });
-  return masked.length > 170 ? masked.slice(0, 168).trimEnd() + "…" : masked;
+  return masked.length > 175 ? masked.slice(0, 173).trimEnd() + "…" : masked;
+}
+
+export function getShortestKeywordHint(item, preparedBoard = null) {
+  if (!item) return "";
+  const pool = [];
+  for (const a of item.aliases || []) {
+    const t = String(a || "").trim();
+    if (t.length >= 2) pool.push(t);
+  }
+  // Also consider concise parenthetical or head segments of yanit
+  if (item.yanit) {
+    for (const m of item.yanit.matchAll(/\(([^)]+)\)/g)) {
+      const inner = m[1].split(/[—–:;]/)[0].trim();
+      if (inner.length >= 2 && inner.length <= 28) pool.push(inner);
+    }
+    const head = item.yanit.split(/[:(\/—–]/)[0].trim();
+    if (head.length >= 3 && head.length < item.yanit.length - 3) pool.push(head);
+  }
+
+  pool.sort((a, b) => a.length - b.length);
+  const seen = new Set();
+  for (const cand of pool) {
+    const key = cand.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (cand.length >= (item.yanit || "").length - 3) continue;
+    if (preparedBoard) {
+      const r = matchAnswer(cand, preparedBoard, new Set());
+      if (r.status !== "match" || r.item?.id !== item.id) continue;
+    }
+    return cand;
+  }
+  return "";
 }
 
 export function parseBatchInputs(rawInput) {

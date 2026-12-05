@@ -108,7 +108,84 @@ TOPIC_META = {
         "title": "Zihinsel Yetersizlik (Entelektüel Gelişimsel Bozukluk)",
         "accent": "#9a3412",
     },
+    "gelisim": {
+        "slug": "gelisim",
+        "short": "Bebeklik & Gelişim",
+        "title": "Bebeklik Ruh Sağlığı, DC:0-5 ve Gelişim Kuramları",
+        "accent": "#0d9488",
+    },
+    "psikofarma": {
+        "slug": "psikofarma",
+        "short": "Psikofarmakoloji & Acil",
+        "title": "Pediatrik Psikofarmakoloji, İzlem ve Acil Psikiyatri",
+        "accent": "#2563eb",
+    },
+    "etik_adli": {
+        "slug": "etik_adli",
+        "short": "Adli ÇRS, ÇÖZGER & Etik",
+        "title": "Adli Çocuk Psikiyatrisi, Çocuk Koruma, ÇÖZGER ve Klinik Etik",
+        "accent": "#475569",
+    },
+    "terapi_ebm": {
+        "slug": "terapi_ebm",
+        "short": "Terapi, Görüşme & EBM",
+        "title": "Psikoterapiler, Görüşme Sanatı, Değerlendirme ve Kanıta Dayalı ÇRS",
+        "accent": "#9333ea",
+    },
 }
+
+SOURCE_TYPE_MAP = {
+    "kılavuz": "Klinik Kılavuz",
+    "klinik kılavuz": "Klinik Kılavuz",
+    "tanı kılavuzu": "Klinik Kılavuz",
+    "derleme": "Derleme & Sistematik Derleme",
+    "sistematik derleme": "Derleme & Sistematik Derleme",
+    "özgün araştırma": "Özgün Araştırma & RKÇ",
+    "özgün çalışma": "Özgün Araştırma & RKÇ",
+    "klinik çalışma": "Özgün Araştırma & RKÇ",
+    "meta-analiz": "Meta-analiz",
+    "sınıflandırma": "Tanı Sınıflandırması & Mevzuat",
+    "resmî kurum": "Tanı Sınıflandırması & Mevzuat",
+    "ders kitabı": "Ders Kitabı & Klasik Kaynak",
+    "tarihsel dönüm noktası": "Ders Kitabı & Klasik Kaynak",
+}
+
+
+def normalize_source_type(raw):
+    s = (raw or "").strip()
+    return SOURCE_TYPE_MAP.get(s.lower(), s or "Klinik Kılavuz")
+
+
+def enrich_aliases(yanit, aliases):
+    import re
+    seen = {a.lower() for a in aliases}
+    out = list(aliases)
+
+    def add_cand(c):
+        c = c.strip(" -–—:;,.()")
+        if 2 <= len(c) <= 42 and c.lower() not in seen and c.lower() != yanit.lower():
+            seen.add(c.lower())
+            out.append(c)
+
+    # 1. Extract concise head before ':' or '—' (e.g. "Fluoksetin: ..." -> "Fluoksetin")
+    if ":" in yanit:
+        head = yanit.split(":", 1)[0].strip()
+        if 1 <= len(head.split()) <= 4:
+            add_cand(head)
+
+    # 2. Extract uppercase clinical acronyms in parentheses or head, e.g. "(CBITS)", "(NAC)", "(PCIT)"
+    for m in re.finditer(r"\b([A-ZÇĞİÖŞÜ]{2,8}(?:-[A-Z0-9]{1,4})?)\b", yanit):
+        acr = m.group(1)
+        if acr not in {"VE", "İLE", "VEYA", "İÇİN", "DAHA", "EN", "AZ"}:
+            add_cand(acr)
+
+    # 3. Extract main phrase before parenthetical explanation if concise
+    if "(" in yanit:
+        before_paren = yanit.split("(", 1)[0].strip()
+        if 1 <= len(before_paren.split()) <= 4:
+            add_cand(before_paren)
+
+    return out
 
 
 def build():
@@ -161,12 +238,16 @@ def build():
                 item_num = len(boards[bid]["items"]) + 1
                 item_id = f"{bid}::{item_num:02d}"
                 aliases_raw = (row.get("kabul_edilen_yazimlar") or "").strip()
-                aliases = [a.strip() for a in aliases_raw.split(";") if a.strip()]
+                yanit_clean = (row.get("yanit") or "").strip()
+                aliases = enrich_aliases(
+                    yanit_clean,
+                    [a.strip() for a in aliases_raw.split(";") if a.strip()],
+                )
 
                 boards[bid]["items"].append({
                     "id": item_id,
                     "boardId": bid,
-                    "yanit": (row.get("yanit") or "").strip(),
+                    "yanit": yanit_clean,
                     "kademe": kademe,
                     "rankOrder": RANK_ORDER[kademe],
                     "points": RANK_POINTS[kademe],
@@ -176,7 +257,7 @@ def build():
                     "url": (row.get("url") or "").strip(),
                     "alinti": (row.get("alinti") or "").strip(),
                     "erisim": (row.get("erisim") or "").strip(),
-                    "kaynakTuru": (row.get("kaynak_turu") or "").strip(),
+                    "kaynakTuru": normalize_source_type(row.get("kaynak_turu")),
                 })
                 total_items += 1
 
@@ -212,7 +293,7 @@ def build():
 
     payload = {
         "meta": {
-            "version": "4.0",
+            "version": "5.0",
             "boardCount": len(board_list),
             "itemCount": total_items,
             "topics": topics_out,

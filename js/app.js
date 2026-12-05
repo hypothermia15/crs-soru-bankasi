@@ -4,6 +4,7 @@ import {
   matchAnswer,
   buildMaskedHint,
   buildSafeQuoteHint,
+  getShortestKeywordHint,
   parseBatchInputs,
 } from "./matcher.js";
 import {
@@ -27,14 +28,32 @@ const TOPIC_COLORS = {
   davranim: "#047857",
   dehb: "#0284c7",
   dep: "#be123c",
+  etik_adli: "#475569",
+  gelisim: "#0d9488",
   kaygi: "#7c3aed",
   kl_uyku: "#0891b2",
   oob: "#1d4ed8",
   osb: "#b45309",
+  psikofarma: "#2563eb",
   psikoz: "#4338ca",
+  terapi_ebm: "#9333ea",
   travma: "#dc2626",
   yeme: "#ea580c",
   zy: "#9a3412",
+};
+
+const MODULE_CLUSTERS = {
+  neuro: new Set(["gelisim", "osb", "dehb", "oob", "zy"]),
+  mood: new Set(["bp", "dep", "kaygi", "psikoz"]),
+  clinical: new Set(["travma", "davranim", "yeme", "kl_uyku"]),
+  practice: new Set(["psikofarma", "terapi_ebm", "etik_adli"]),
+};
+
+const CLUSTER_NAMES = {
+  neuro: "Nörogelişimsel & Bebeklik",
+  mood: "Duygudurum, Kaygı & Psikoz",
+  clinical: "Travma, Davranım, Yeme & K-L",
+  practice: "Farmakoloji, Terapi & Adli/Etik",
 };
 
 const PRE_LAUNCH_DEADLINE = Date.parse("2026-12-12T00:00:00+03:00");
@@ -67,6 +86,7 @@ function findEcosystemBridges(item, board) {
   };
 
   if (
+    board.topicSlug === "psikofarma" ||
     board.alan === "Tedavi" ||
     /\b(lityum|valpro|lamotrij|risperid|aripipraz|klozapin|olanzapin|ketiapin|haloperidol|paliperidon|metilfenidat|amfetamin|lisdeksamfetamin|atomoksetin|guanfasin|klonidin|fluoksetin|sertralin|essitalopram|fluvoksamin|ssri|snri|antipsikotik|stimulan|uyarici|naltrekson|bupropion|melatonin|desmopressin|imipramin|benzodiazepin|antidepresan|farmak|ilac|doz|titrasyon|cyp)\b/.test(
       text
@@ -83,7 +103,7 @@ function findEcosystemBridges(item, board) {
 
   if (
     board.topicSlug === "kl_uyku" ||
-    /\b(deliryum|konsultasyon|ameliyat|perioperatif|qtc|serotonin sendrom|noroleptik malign|nms|katatoni|anestezi|pediatrik)\b/.test(
+    /\b(deliryum|konsultasyon|ameliyat|perioperatif|qtc|serotonin sendrom|noroleptik malign|nms|katatoni|anestezi|pediatrik|toksikoloji|antidot)\b/.test(
       text
     )
   ) {
@@ -98,7 +118,7 @@ function findEcosystemBridges(item, board) {
 
   if (
     board.alan === "Değerlendirme" ||
-    /\b(olcek|puan|tarama|m chat|ados|adi r|cbcl|conners|vanderbilt|cdi|rcads|scared|cy bocs|y bocs|k sads|crafft|audit|eat 26|scoff|capd|wisc|vineland|ygtss|ymrs|panss|ucla|cpds)\b/.test(
+    /\b(olcek|puan|tarama|m chat|ados|adi r|cbcl|conners|vanderbilt|cdi|rcads|scared|cy bocs|y bocs|k sads|crafft|audit|eat 26|scoff|capd|wisc|vineland|ygtss|ymrs|panss|ucla|cpds|sdq|c ssrs)\b/.test(
       text
     )
   ) {
@@ -108,6 +128,29 @@ function findEcosystemBridges(item, board) {
       "51 ÇRS ölçeği & canlı kesme grafikleri",
       "olcek-puanlama",
       "olcek-puanlama"
+    );
+  }
+
+  if (board.topicSlug === "etik_adli" && /\b(yapay zeka|kvkk|anonim|telepsikiyatri|rapor|adli|etik)\b/.test(text)) {
+    add(
+      "ai-prompt",
+      "ÇRS Klinik AI Prompt Rehberi",
+      "KVKK güvenli şablonlar & klinik belgeler",
+      "crs-ai-prompt-rehberi",
+      null
+    );
+  }
+
+  if (
+    board.topicSlug === "terapi_ebm" &&
+    /\b(savunma|aktarim|karsi aktarim|oyun|winnicott|psikodinamik|mentalizasyon|yansitici)\b/.test(text)
+  ) {
+    add(
+      "psikodinamik",
+      "Psikodinamik Okuma Rehberi",
+      "Savunmalar, aktarım & gelişimsel kuram",
+      "psikodinamik-okuma-rehberi",
+      "psikodinamik-okuma-rehberi"
     );
   }
 
@@ -153,7 +196,7 @@ function findEcosystemBridges(item, board) {
       "bipolar",
       "bipolar"
     );
-  } else if (["travma", "oob", "zy", "kl_uyku"].includes(board.topicSlug)) {
+  } else if (["gelisim", "travma", "oob", "zy", "kl_uyku"].includes(board.topicSlug)) {
     add(
       "gelisim",
       "Ruhsal Gelişim Atlası",
@@ -196,6 +239,7 @@ let STATE = loadState();
 
 let ACTIVE_TAB = "boards";
 let BOARD_FILTERS = {
+  cluster: "all",
   topic: "all",
   domain: "all",
   status: "all",
@@ -217,6 +261,7 @@ let PLAY = {
   revealedAll: false,
   lastFoundId: null,
   seminarMode: false,
+  studyPreviewMode: false,
   timerEnabled: false,
   timerSeconds: 180,
   timerHandle: null,
@@ -416,8 +461,8 @@ function updateGlobalCounters() {
     }
     for (const id of lList) allOpened.add(id);
   }
-  const totalItems = DATA?.meta?.itemCount || 2336;
-  const totalBoards = DATA?.meta?.boardCount || 140;
+  const totalItems = DATA?.meta?.itemCount || 2816;
+  const totalBoards = DATA?.meta?.boardCount || 180;
   const pct = totalItems > 0 ? Math.round((allOpened.size / totalItems) * 100) : 0;
 
   if ($("hero-mastered")) {
@@ -534,8 +579,12 @@ function renderHeroScope() {
   const allBtn = $("btn-all-topics");
   if (allBtn && DATA?.meta) {
     allBtn.textContent = `Tümü · ${DATA.meta.boardCount} pano`;
-    allBtn.classList.toggle("active", BOARD_FILTERS.topic === "all");
+    allBtn.classList.toggle("active", BOARD_FILTERS.topic === "all" && BOARD_FILTERS.cluster === "all");
   }
+
+  document.querySelectorAll("[data-cluster]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.cluster === (BOARD_FILTERS.cluster || "all"));
+  });
 
   const grid = $("hero-topics-grid");
   if (grid && DATA?.meta?.topics) {
@@ -548,7 +597,15 @@ function renderHeroScope() {
         foundOnlyByTopic.set(b.topicSlug, (foundOnlyByTopic.get(b.topicSlug) || 0) + st.found);
       }
     }
-    grid.innerHTML = DATA.meta.topics
+    const activeClusterSet =
+      BOARD_FILTERS.cluster && BOARD_FILTERS.cluster !== "all"
+        ? MODULE_CLUSTERS[BOARD_FILTERS.cluster] || null
+        : null;
+    const visibleTopics = activeClusterSet
+      ? DATA.meta.topics.filter((t) => activeClusterSet.has(t.slug))
+      : DATA.meta.topics;
+
+    grid.innerHTML = visibleTopics
       .map((t) => {
         const color = TOPIC_COLORS[t.slug] || t.accent || "#0f766e";
         const done = doneByTopic.get(t.slug) || 0;
@@ -720,7 +777,12 @@ function renderDomainPills() {
 
   const counts = new Map();
   let totalInTopic = 0;
+  const clusterSet =
+    BOARD_FILTERS.cluster && BOARD_FILTERS.cluster !== "all"
+      ? MODULE_CLUSTERS[BOARD_FILTERS.cluster] || null
+      : null;
   for (const b of DATA.boards) {
+    if (clusterSet && !clusterSet.has(b.topicSlug)) continue;
     if (BOARD_FILTERS.topic !== "all" && b.topicSlug !== BOARD_FILTERS.topic) continue;
     totalInTopic++;
     counts.set(b.alan, (counts.get(b.alan) || 0) + 1);
@@ -768,7 +830,13 @@ function getFilteredSortedBoards() {
   const itemHitsMap = new Map();
   const statsMap = new Map();
 
+  const clusterSet =
+    BOARD_FILTERS.cluster && BOARD_FILTERS.cluster !== "all"
+      ? MODULE_CLUSTERS[BOARD_FILTERS.cluster] || null
+      : null;
+
   const filtered = DATA.boards.filter((b) => {
+    if (clusterSet && !clusterSet.has(b.topicSlug)) return false;
     if (BOARD_FILTERS.topic !== "all" && b.topicSlug !== BOARD_FILTERS.topic) return false;
     if (BOARD_FILTERS.domain !== "all" && b.alan !== BOARD_FILTERS.domain) return false;
 
@@ -906,6 +974,13 @@ function renderBoardsResultsBar(list) {
   const totalItemsShown = list.reduce((sum, b) => sum + b.itemCount, 0);
   const chips = [];
 
+  if (BOARD_FILTERS.cluster && BOARD_FILTERS.cluster !== "all") {
+    chips.push(
+      `<button type="button" class="active-filter-chip" data-clear-filter="cluster">${esc(
+        CLUSTER_NAMES[BOARD_FILTERS.cluster] || BOARD_FILTERS.cluster
+      )} ✕</button>`
+    );
+  }
   if (BOARD_FILTERS.topic !== "all") {
     const tObj = DATA.meta.topics.find((t) => t.slug === BOARD_FILTERS.topic);
     chips.push(`<button type="button" class="active-filter-chip" data-clear-filter="topic">${esc(tObj ? tObj.short : BOARD_FILTERS.topic)} ✕</button>`);
@@ -960,7 +1035,7 @@ function renderBoardsGallery() {
     grid.innerHTML = `
       <div class="empty-state" style="grid-column:1/-1">
         <h3>Eşleşen pano bulunamadı</h3>
-        <p>Arama terimini veya seçili alan/durum filtrelerini temizleyerek tüm 140 panoya dönebilirsiniz.</p>
+        <p>Arama terimini veya seçili alan/durum filtrelerini temizleyerek tüm ${DATA.meta.boardCount} panoya dönebilirsiniz.</p>
         <button type="button" class="btn btn-secondary btn-sm" data-clear-empty-filters="1" style="margin-top:10px">Filtreleri Sıfırla</button>
       </div>
     `;
@@ -977,7 +1052,14 @@ function renderBoardsGallery() {
   if (viewMode === "grid" || BOARD_FILTERS.topic !== "all") {
     // When a single module is already selected, show a clean module banner + direct 3-col grid
     let singleHeader = "";
-    if (BOARD_FILTERS.topic !== "all") {
+    if (BOARD_FILTERS.cluster && BOARD_FILTERS.cluster !== "all") {
+    chips.push(
+      `<button type="button" class="active-filter-chip" data-clear-filter="cluster">${esc(
+        CLUSTER_NAMES[BOARD_FILTERS.cluster] || BOARD_FILTERS.cluster
+      )} ✕</button>`
+    );
+  }
+  if (BOARD_FILTERS.topic !== "all") {
       const t = DATA.meta.topics.find((x) => x.slug === BOARD_FILTERS.topic);
       if (t) {
         const color = TOPIC_COLORS[t.slug] || "#0f766e";
@@ -1072,13 +1154,45 @@ function getDailyBoardId() {
 
 /* ==================== ACTIVE BOARD PLAY ==================== */
 
+function getBoardShortHints(board) {
+  if (!board._shortHints) {
+    const prep = PLAY.boardId === board.id && PLAY.prepared.length ? PLAY.prepared : prepareBoardMatcher(board.items);
+    const map = new Map();
+    for (const it of board.items) {
+      map.set(it.id, getShortestKeywordHint(it, prep));
+    }
+    board._shortHints = map;
+  }
+  return board._shortHints;
+}
+
+function syncStudyPreviewUI() {
+  const active = Boolean(PLAY.studyPreviewMode && !EXAM.active && !PLAY.revealedAll);
+  const banner = $("study-preview-banner");
+  if (banner) banner.classList.toggle("hidden", !active);
+  const btn = $("btn-study-preview");
+  if (btn) {
+    btn.classList.toggle("hidden", EXAM.active);
+    btn.classList.toggle("active", active);
+    btn.textContent = active ? "🎯 Gizle & Sına" : "📖 Önce Çalış";
+  }
+}
+
+function setStudyPreviewMode(active) {
+  PLAY.studyPreviewMode = Boolean(active) && !EXAM.active && !PLAY.revealedAll;
+  syncStudyPreviewUI();
+  if (ACTIVE_TAB === "play" && PLAY.boardId) renderPlayState();
+}
+
 function setSeminarMode(active) {
   PLAY.seminarMode = Boolean(active) && !EXAM.active;
+  if (PLAY.seminarMode) PLAY.studyPreviewMode = false;
   const chk = $("toggle-seminar");
   if (chk) chk.checked = PLAY.seminarMode;
   document.body.classList.toggle("seminar-mode", PLAY.seminarMode && ACTIVE_TAB === "play");
   const banner = $("seminar-banner");
   if (banner) banner.classList.toggle("hidden", !PLAY.seminarMode || EXAM.active);
+  syncStudyPreviewUI();
   if (ACTIVE_TAB === "play" && PLAY.boardId) renderPlayState();
 }
 
@@ -1112,6 +1226,7 @@ function openBoard(boardId, opts = {}) {
     revealedAll: false,
     lastFoundId: null,
     seminarMode: isExam ? false : $("toggle-seminar").checked,
+    studyPreviewMode: false,
     timerEnabled: isExam ? false : $("toggle-timer").checked,
     timerSeconds: 180,
     timerHandle: null,
@@ -1132,6 +1247,7 @@ function openBoard(boardId, opts = {}) {
 
   document.body.classList.toggle("seminar-mode", PLAY.seminarMode && !isExam);
   $("seminar-banner").classList.toggle("hidden", !PLAY.seminarMode || isExam);
+  syncStudyPreviewUI();
 
   if (!isExam && !opts.skipHash) {
     syncHash(`#pano/${board.id}`);
@@ -1285,6 +1401,8 @@ function renderPlayState() {
   rb.textContent = rank.title;
   rb.className = `rank-earned rank-${rank.level}`;
 
+  syncStudyPreviewUI();
+  const shortHints = getBoardShortHints(board);
   const container = $("cards-board");
   container.innerHTML = board.items
     .map((it, idx) => {
@@ -1292,16 +1410,22 @@ function renderPlayState() {
       const isLearned = !isFound && PLAY.learnedIds.has(it.id);
       const isMissed = !isFound && !isLearned && PLAY.revealedAll;
       const isOpened = isFound || isLearned || isMissed;
+      const isStudyPreview = !isOpened && PLAY.studyPreviewMode && !EXAM.active && it.rankOrder <= rankCap;
       const isOptionalRank = !EXAM.active && it.rankOrder > rankCap && !isOpened;
       const hintLevel = !isOpened ? PLAY.hintLevels.get(it.id) || 0 : 0;
       const isClose = !isOpened && PLAY.closeHintIds.has(it.id);
       const justFound = PLAY.lastFoundId === it.id;
       const isSeminarHidden = PLAY.seminarMode && !EXAM.active && !isOpened;
+      const shortKey = shortHints.get(it.id) || "";
+      const shortKeyHtml = shortKey
+        ? `<div class="slot-short-key" title="Bir sonraki çalışmada bu kısa ifadeyi yazmanız yeterlidir">⌨ Kısa yazım: <code>${esc(shortKey)}</code></div>`
+        : "";
 
       let cls = "answer-slot ";
       if (isFound) cls += "found-slot" + (justFound ? " just-found" : "");
       else if (isLearned) cls += "learned-slot" + (justFound ? " just-found" : "");
       else if (isMissed) cls += "missed-slot";
+      else if (isStudyPreview) cls += "study-preview-slot";
       else {
         cls += "hidden-slot";
         if (isOptionalRank) cls += " optional-rank-slot";
@@ -1310,7 +1434,7 @@ function renderPlayState() {
       }
 
       let interactiveAttrs = `id="slot-${esc(it.id)}"`;
-      if (isOpened) {
+      if (isOpened || isStudyPreview) {
         interactiveAttrs += ` data-evidence-id="${esc(it.id)}" role="button" tabindex="0"`;
       } else if (isSeminarHidden) {
         interactiveAttrs += ` data-seminar-reveal="${esc(it.id)}" role="button" tabindex="0" title="Seminerde açmak için tıklayın"`;
@@ -1321,7 +1445,13 @@ function renderPlayState() {
 
       let bodyHtml = "";
       if (isOpened) {
-        bodyHtml = `<div class="slot-body">${esc(it.yanit)}</div>`;
+        bodyHtml = `<div class="slot-body">${esc(it.yanit)}</div>${shortKeyHtml}`;
+      } else if (isStudyPreview) {
+        bodyHtml = `
+          <div class="slot-body">${esc(it.yanit)}</div>
+          ${shortKeyHtml}
+          <div class="slot-study-quote">“${esc(truncateText(it.alinti, 118))}”</div>
+        `;
       } else if (hintLevel >= 3) {
         const safeQuote = buildSafeQuoteHint(it.alinti, it);
         bodyHtml = `
@@ -1349,6 +1479,8 @@ function renderPlayState() {
         footHtml = `<div class="slot-foot"><span>📖 Öğrenildi · Kaynak ↗</span>${srsBtnHtml}</div>`;
       } else if (isMissed) {
         footHtml = `<div class="slot-foot"><span>Kaçırıldı · Kaynak ↗</span>${srsBtnHtml}</div>`;
+      } else if (isStudyPreview) {
+        footHtml = `<div class="slot-foot"><span>👁 Ön izleme · Tam Kaynak ↗</span>${srsBtnHtml}</div>`;
       } else if (isSeminarHidden) {
         footHtml = `<div class="slot-foot"><span>${esc(it.kaynakTuru)}</span><span class="seminar-tap-hint">Tıkla &amp; Aç</span></div>`;
       } else {
@@ -1457,6 +1589,11 @@ function handleRecallSubmit(e) {
   const input = $("recall-input");
   const raw = input.value.trim();
   if (!raw) return;
+
+  if (PLAY.studyPreviewMode) {
+    PLAY.studyPreviewMode = false;
+    syncStudyPreviewUI();
+  }
 
   const matchOpts = { flexible: STATE.flexibleMatch !== false };
 
@@ -1869,7 +2006,7 @@ function finishExam(reason = "Tamamlandı") {
   const elapsedText = formatClock(elapsedSec);
   const topicLabel =
     EXAM.selectedTopics.size === DATA.meta.topics.length
-      ? "Tüm 12 Modül"
+      ? `Tüm ${DATA.meta.topics.length} Modül`
       : `${EXAM.selectedTopics.size} Modül`;
 
   STATE.examHistory = STATE.examHistory || [];
@@ -2086,9 +2223,9 @@ function renderSrsForecast() {
     <div class="srs-quick-presets">
       <span>Hızlı Deste:</span>
       <button type="button" class="btn btn-secondary btn-sm" data-srs-preset="asistan">+ 10 Asistan Temel</button>
-      <button type="button" class="btn btn-secondary btn-sm" data-srs-preset="farmako">+ 10 Tedavi &amp; Farmakoloji</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-srs-preset="farmako">+ 10 Psikofarmakoloji &amp; Acil</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-srs-preset="yeni">+ 10 Gelişim, Terapi &amp; Adli</button>
       <button type="button" class="btn btn-secondary btn-sm" data-srs-preset="uzman">+ 10 Uzman / Doçent</button>
-      <button type="button" class="btn btn-secondary btn-sm" data-srs-preset="yeni">+ 10 Yeni Modül Kartı</button>
     </div>
   `;
   host.querySelectorAll("[data-srs-preset]").forEach((btn) => {
@@ -2097,13 +2234,13 @@ function renderSrsForecast() {
 }
 
 function handleSrsPreset(kind) {
-  const newModules = new Set(["psikoz", "travma", "yeme", "davranim", "kl_uyku"]);
+  const newModules = new Set(["gelisim", "etik_adli", "terapi_ebm"]);
   const pool = [];
   for (const b of DATA.boards) {
     for (const it of b.items) {
       if (STATE.srs[it.id]) continue;
       if (kind === "asistan" && (it.kademe === "İntörn" || it.kademe === "Asistan")) pool.push(it.id);
-      else if (kind === "farmako" && /tedavi|farmak|ilaç/i.test(`${b.alan} ${b.soru}`)) pool.push(it.id);
+      else if (kind === "farmako" && (b.topicSlug === "psikofarma" || /tedavi|farmak|ilaç/i.test(`${b.alan} ${b.soru}`))) pool.push(it.id);
       else if (kind === "uzman" && (it.kademe === "Uzman" || it.kademe === "Doçent")) pool.push(it.id);
       else if (kind === "yeni" && newModules.has(b.topicSlug)) pool.push(it.id);
     }
@@ -2167,30 +2304,36 @@ function renderSrsStage() {
   const previews = previewSm2Intervals(cardState);
   const link = safeUrl(item.url);
   const safeQuote = buildSafeQuoteHint(item.alinti, item);
+  const shortKey = getBoardShortHints(board).get(item.id) || "";
   const isLeech = (cardState.lapses || 0) >= 2;
+  const typedOk = SRS_SESSION.typedStatus?.kind === "ok";
 
   stage.innerHTML = `
     <div class="srs-card">
       <div class="srs-card-meta">
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
           <span class="badge badge-topic" style="background:${color}">${esc(board.topicShort)}</span>
           <span class="badge badge-domain">${esc(board.alan)}</span>
           <span class="rank-pill rank-${item.rankOrder}">${esc(item.kademe)}</span>
           ${isLeech ? `<span class="badge badge-leech">Zorlanılan (${cardState.lapses} hata)</span>` : ""}
         </div>
-        <span class="badge badge-mono">Kalan: ${SRS_SESSION.queue.length} · Tekrar #${(cardState.reps || 0) + 1}</span>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <span class="badge badge-mono">Kalan: ${SRS_SESSION.queue.length} · Tekrar #${(cardState.reps || 0) + 1}</span>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-srs-open-board" title="Bu maddenin ait olduğu klinik panoyu aç">Panoya Git ↗</button>
+        </div>
       </div>
 
       <p class="srs-card-q">${esc(board.soru)}</p>
 
       <div class="srs-hint-box">
-        <strong>Hedef madde ipucu (${esc(item.kademe)}):</strong>
+        <div class="srs-context-head">
+          <strong>Sorulan Madde Bağlamı (${esc(item.kademe)} · ${esc(item.kaynakTuru)}):</strong>
+          ${SRS_SESSION.showHint && !SRS_SESSION.flipped ? `<code class="srs-masked-pill">${esc(buildMaskedHint(item.yanit))}</code>` : ""}
+        </div>
         ${
           SRS_SESSION.flipped
-            ? `<span>${esc(buildMaskedHint(item.yanit))}</span><br><em style="font-size:12.5px">“${esc(item.alinti)}”</em>`
-            : SRS_SESSION.showHint
-            ? `<span>${esc(buildMaskedHint(item.yanit))}</span><br><em style="font-size:12.5px">“${esc(safeQuote)}”</em>`
-            : `<span>Spoiler-güvenli literatür ipucu için "İpucu Göster"e tıklayın veya aklınızdaki terimi aşağıya yazın.</span>`
+            ? `<em class="srs-context-quote">“${esc(item.alinti)}”</em>`
+            : `<em class="srs-context-quote">“${esc(safeQuote || "Bu kademedeki hedef klinik kavramı hatırlayın.")}”</em>`
         }
       </div>
 
@@ -2198,7 +2341,7 @@ function renderSrsStage() {
         !SRS_SESSION.flipped
           ? `
             <form class="srs-recall-row" id="srs-check-form" autocomplete="off">
-              <input type="text" id="srs-recall-input" class="text-input" placeholder="İsteğe bağlı: Yanıtı yazıp kontrol edin…" autocomplete="off" />
+              <input type="text" id="srs-recall-input" class="text-input" placeholder="Boşluktaki klinik kavramı veya kısa yazımını girin…" autocomplete="off" />
               <button type="submit" class="btn btn-secondary">Kontrol Et</button>
             </form>
             ${
@@ -2207,14 +2350,24 @@ function renderSrsStage() {
                 : ""
             }
             <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap">
-              <button type="button" class="btn btn-secondary" id="btn-srs-hint">Güvenli İpucu Göster</button>
+              <button type="button" class="btn btn-secondary" id="btn-srs-hint">${SRS_SESSION.showHint ? "✓ Baş Harfler Açık" : "Baş Harf İpucu"} <kbd>H</kbd></button>
               <button type="button" class="btn btn-primary btn-lg" id="btn-srs-flip">Yanıtı Göster <kbd>Space</kbd></button>
             </div>
           `
           : `
             <div class="srs-answer-box">
+              ${
+                SRS_SESSION.typedStatus
+                  ? `<p class="feedback-line ${SRS_SESSION.typedStatus.kind}" style="margin:0 0 10px">${esc(SRS_SESSION.typedStatus.msg)}</p>`
+                  : ""
+              }
               <span class="block-label">Kanonik Yanıt</span>
               <p class="srs-canonical">${esc(item.yanit)}</p>
+              ${
+                shortKey
+                  ? `<div class="slot-short-key" style="margin-bottom:10px">⌨ Kısa yazım: <code>${esc(shortKey)}</code></div>`
+                  : ""
+              }
               ${
                 item.aliases.length
                   ? `<div class="alias-chips" style="margin-bottom:14px">${item.aliases
@@ -2222,7 +2375,6 @@ function renderSrsStage() {
                       .join("")}</div>`
                   : ""
               }
-              <blockquote class="evidence-quote" style="margin-bottom:12px">${esc(item.alinti)}</blockquote>
               <p class="citation-text">${esc(item.kaynak)}</p>
               <div class="citation-meta">
                 <span class="badge badge-mono">${esc(item.doiPmid)}</span>
@@ -2233,7 +2385,7 @@ function renderSrsStage() {
               <div class="srs-rate-grid">
                 <button class="rate-btn rate-0" data-quality="0"><strong>1 · Tekrar</strong><span>${esc(previews[0])}</span></button>
                 <button class="rate-btn rate-3" data-quality="3"><strong>2 · Zor</strong><span>${esc(previews[3])}</span></button>
-                <button class="rate-btn rate-4" data-quality="4"><strong>3 · İyi</strong><span>${esc(previews[4])}</span></button>
+                <button class="rate-btn rate-4${typedOk ? " rate-recommended" : ""}" data-quality="4"><strong>3 · İyi${typedOk ? " ✓" : ""}</strong><span>${esc(previews[4])}</span></button>
                 <button class="rate-btn rate-5" data-quality="5"><strong>4 · Kolay</strong><span>${esc(previews[5])}</span></button>
               </div>
             </div>
@@ -2241,6 +2393,11 @@ function renderSrsStage() {
       }
     </div>
   `;
+
+  const openBoardBtn = $("btn-srs-open-board");
+  if (openBoardBtn) {
+    openBoardBtn.addEventListener("click", () => openBoard(board.id));
+  }
 
   const flipBtn = $("btn-srs-flip");
   if (flipBtn) {
@@ -2353,7 +2510,8 @@ function exportAnkiTsv(pairs, filename) {
     "#tags column:3",
   ];
   for (const { item, board } of pairs) {
-    const front = `<b>[${esc(board.topicShort)} · ${esc(board.alan)} · ${esc(item.kademe)}]</b><br>${esc(board.soru)}<br><br><small><i>İpucu: ${esc(buildMaskedHint(item.yanit))}</i></small>`;
+    const safeQ = buildSafeQuoteHint(item.alinti, item);
+    const front = `<b>[${esc(board.topicShort)} · ${esc(board.alan)} · ${esc(item.kademe)}]</b><br>${esc(board.soru)}<br><br><blockquote><i>“${esc(safeQ)}”</i></blockquote><small><i>Baş harfler: ${esc(buildMaskedHint(item.yanit))}</i></small>`;
     const aliasesHtml =
       item.aliases && item.aliases.length
         ? `<br><small>Eş anlamlılar: ${esc(item.aliases.join(", "))}</small>`
@@ -2523,7 +2681,7 @@ function renderAnalytics() {
       </div>
     </div>
     <div class="analytics-card">
-      <h3>Konulara Göre Hakimiyet (12 Modül)</h3>
+      <h3>Konulara Göre Hakimiyet (${DATA.meta.topics.length} Modül)</h3>
       <div class="analytics-scroll-bars">
         ${renderClickableBars(byTopic, "topic")}
       </div>
@@ -2735,7 +2893,7 @@ async function init() {
   }
 
   try {
-    const resp = await fetch("data/questions.json?v=4");
+    const resp = await fetch("data/questions.json?v=5");
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     DATA = await resp.json();
   } catch (err) {
@@ -2850,6 +3008,7 @@ function bindEvents() {
   }
 
   const resetAllBoardFilters = () => {
+    BOARD_FILTERS.cluster = "all";
     BOARD_FILTERS.topic = "all";
     BOARD_FILTERS.domain = "all";
     BOARD_FILTERS.status = "all";
@@ -2862,7 +3021,24 @@ function bindEvents() {
 
   if ($("btn-all-topics")) {
     $("btn-all-topics").addEventListener("click", () => {
+      BOARD_FILTERS.cluster = "all";
       BOARD_FILTERS.topic = "all";
+      renderBoardsGallery();
+    });
+  }
+  if ($("module-cluster-pills")) {
+    $("module-cluster-pills").addEventListener("click", (e) => {
+      const pill = e.target.closest("[data-cluster]");
+      if (!pill) return;
+      const cl = pill.dataset.cluster;
+      BOARD_FILTERS.cluster = BOARD_FILTERS.cluster === cl && cl !== "all" ? "all" : cl;
+      if (
+        BOARD_FILTERS.cluster !== "all" &&
+        BOARD_FILTERS.topic !== "all" &&
+        !MODULE_CLUSTERS[BOARD_FILTERS.cluster]?.has(BOARD_FILTERS.topic)
+      ) {
+        BOARD_FILTERS.topic = "all";
+      }
       renderBoardsGallery();
     });
   }
@@ -2999,13 +3175,19 @@ function bindEvents() {
     renderExamSetup();
   });
   $("btn-exam-topics-neuro").addEventListener("click", () => {
-    EXAM.selectedTopics = new Set(["dehb", "osb", "oob", "zy"]);
+    EXAM.selectedTopics = new Set(["gelisim", "dehb", "osb", "oob", "zy"]);
     renderExamSetup();
   });
   $("btn-exam-topics-mood").addEventListener("click", () => {
-    EXAM.selectedTopics = new Set(["bp", "dep", "psikoz"]);
+    EXAM.selectedTopics = new Set(["bp", "dep", "kaygi", "psikoz"]);
     renderExamSetup();
   });
+  if ($("btn-exam-topics-practice")) {
+    $("btn-exam-topics-practice").addEventListener("click", () => {
+      EXAM.selectedTopics = new Set(["psikofarma", "terapi_ebm", "etik_adli"]);
+      renderExamSetup();
+    });
+  }
   $("btn-exam-topics-clear").addEventListener("click", () => {
     EXAM.selectedTopics.clear();
     renderExamSetup();
@@ -3025,7 +3207,26 @@ function bindEvents() {
   $("btn-back-boards").addEventListener("click", () => switchTab("boards"));
   $("recall-form").addEventListener("submit", handleRecallSubmit);
   $("btn-hint").addEventListener("click", handleGlobalHint);
+  if ($("btn-study-preview")) {
+    $("btn-study-preview").addEventListener("click", () => {
+      const next = !PLAY.studyPreviewMode;
+      setStudyPreviewMode(next);
+      if (next) {
+        toast("📖 Önce Çalış Kipi açıldı — inceledikten sonra gizleyip kendinizi sınayabilirsiniz.");
+      } else {
+        $("recall-input")?.focus();
+      }
+    });
+  }
+  if ($("btn-exit-study-preview")) {
+    $("btn-exit-study-preview").addEventListener("click", () => {
+      setStudyPreviewMode(false);
+      $("recall-input")?.focus();
+      toast("🎯 Kartlar gizlendi — şimdi belleğinizden çağırın!");
+    });
+  }
   $("btn-reveal-all").addEventListener("click", () => {
+    PLAY.studyPreviewMode = false;
     PLAY.revealedAll = true;
     $("recall-input").disabled = true;
     renderPlayState();
@@ -3376,6 +3577,10 @@ function bindEvents() {
       if (e.code === "Space" && !SRS_SESSION.flipped) {
         e.preventDefault();
         SRS_SESSION.flipped = true;
+        renderSrsStage();
+      } else if (e.key.toLowerCase() === "h" && !SRS_SESSION.flipped) {
+        e.preventDefault();
+        SRS_SESSION.showHint = !SRS_SESSION.showHint;
         renderSrsStage();
       } else if (SRS_SESSION.flipped) {
         if (e.key === "1") rateCurrentSrs(0);

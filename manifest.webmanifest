@@ -1,7 +1,7 @@
 {
   "name": "ÇRS Soru Bankası — Aktif Hatırlama & SM-2",
   "short_name": "ÇRS Soru Bankası",
-  "description": "Çocuk ve Ergen Ruh Sağlığı için 12 çekirdek modül, 140 klinik pano ve 2.336 DOI/PMID kaynaklı maddeyle aktif hatırlama ve SM-2 aralıklı tekrar.",
+  "description": "Çocuk ve Ergen Ruh Sağlığı için 16 çekirdek modül, 180 klinik pano ve 2.816 DOI/PMID kaynaklı maddeyle aktif hatırlama, Önce Çalış kipi ve SM-2 aralıklı tekrar.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
