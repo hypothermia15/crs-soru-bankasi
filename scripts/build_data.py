@@ -42,6 +42,12 @@ TOPIC_META = {
         "title": "Bipolar Bozukluk ve Yıkıcı Duygudurum Düzenleyememe Bozukluğu",
         "accent": "#0f766e",
     },
+    "davranim": {
+        "slug": "davranim",
+        "short": "Davranım & Madde",
+        "title": "Davranım, KOKGB ve Madde Kullanım Bozuklukları",
+        "accent": "#047857",
+    },
     "dehb": {
         "slug": "dehb",
         "short": "DEHB",
@@ -60,6 +66,12 @@ TOPIC_META = {
         "title": "Kaygı Bozuklukları, OKB ve Tik Bozuklukları",
         "accent": "#7c3aed",
     },
+    "kl_uyku": {
+        "slug": "kl_uyku",
+        "short": "Uyku, Elim. & K-L",
+        "title": "Uyku, Eliminasyon ve Konsültasyon-Liyezon Psikiyatrisi",
+        "accent": "#0891b2",
+    },
     "oob": {
         "slug": "oob",
         "short": "ÖÖB & Dil-Konuşma",
@@ -72,11 +84,29 @@ TOPIC_META = {
         "title": "Otizm Spektrum Bozukluğu",
         "accent": "#b45309",
     },
+    "psikoz": {
+        "slug": "psikoz",
+        "short": "Psikoz & EOS",
+        "title": "Psikoz ve Erken Başlangıçlı Şizofreni",
+        "accent": "#4338ca",
+    },
+    "travma": {
+        "slug": "travma",
+        "short": "Travma & Bağlanma",
+        "title": "Travma, TSSB ve Bağlanma Bozuklukları",
+        "accent": "#dc2626",
+    },
+    "yeme": {
+        "slug": "yeme",
+        "short": "Yeme Bozuklukları",
+        "title": "Yeme Bozuklukları",
+        "accent": "#ea580c",
+    },
     "zy": {
         "slug": "zy",
         "short": "Zihinsel Yetersizlik",
         "title": "Zihinsel Yetersizlik (Entelektüel Gelişimsel Bozukluk)",
-        "accent": "#7c2d12",
+        "accent": "#9a3412",
     },
 }
 
@@ -182,7 +212,7 @@ def build():
 
     payload = {
         "meta": {
-            "version": "3.0",
+            "version": "4.0",
             "boardCount": len(board_list),
             "itemCount": total_items,
             "topics": topics_out,

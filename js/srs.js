@@ -17,16 +17,19 @@ export function addDaysKey(days, fromDate = new Date()) {
 
 function defaultState() {
   return {
-    version: 2,
+    version: 3,
     theme: "light",
     fontScale: 1,
+    dailyGoal: 20,
     boardProgress: {}, // { [boardId]: { foundIds: [], bestScore: 0, bestFound: 0, completed: false, lastPlayed: ISO } }
     srs: {},           // { [itemId]: { ease: 2.5, interval: 0, reps: 0, lapses: 0, due: 'YYYY-MM-DD', lastReviewed: ISO } }
+    examHistory: [],   // [{ date, boardCount, totalFound, totalItems, score, maxPoints, rankTitle, topicLabel }]
     stats: {
       totalRevealedCorrect: 0,
       totalReviews: 0,
       streakDays: 0,
       lastActiveDate: null,
+      dailyLog: {},    // { 'YYYY-MM-DD': count }
     },
   };
 }
@@ -36,12 +39,18 @@ export function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaultState();
     const parsed = JSON.parse(raw);
+    const def = defaultState();
     return {
-      ...defaultState(),
+      ...def,
       ...parsed,
-      stats: { ...defaultState().stats, ...(parsed.stats || {}) },
+      stats: {
+        ...def.stats,
+        ...(parsed.stats || {}),
+        dailyLog: (parsed.stats && parsed.stats.dailyLog) || {},
+      },
       boardProgress: parsed.boardProgress || {},
       srs: parsed.srs || {},
+      examHistory: Array.isArray(parsed.examHistory) ? parsed.examHistory : [],
     };
   } catch {
     return defaultState();
@@ -56,8 +65,10 @@ export function saveState(state) {
   }
 }
 
-export function touchActivity(state) {
+export function touchActivity(state, delta = 1) {
   const today = todayKey();
+  if (!state.stats.dailyLog) state.stats.dailyLog = {};
+  state.stats.dailyLog[today] = (state.stats.dailyLog[today] || 0) + Math.max(0, delta);
   const last = state.stats.lastActiveDate;
   if (last === today) return;
   const yesterday = addDaysKey(-1);
@@ -67,6 +78,13 @@ export function touchActivity(state) {
     state.stats.streakDays = 1;
   }
   state.stats.lastActiveDate = today;
+}
+
+export function getLeechSrsIds(state, minLapses = 2) {
+  return Object.entries(state.srs || {})
+    .filter(([, card]) => (card.lapses || 0) >= minLapses)
+    .sort((a, b) => (b[1].lapses || 0) - (a[1].lapses || 0))
+    .map(([id]) => id);
 }
 
 export function computeNextSm2(card, quality) {
@@ -193,11 +211,17 @@ export function parseImportedProgress(text) {
   if (!candidate || typeof candidate !== "object") {
     throw new Error("Geçersiz yedek dosyası.");
   }
+  const def = defaultState();
   return {
-    ...defaultState(),
+    ...def,
     ...candidate,
-    stats: { ...defaultState().stats, ...(candidate.stats || {}) },
+    stats: {
+      ...def.stats,
+      ...(candidate.stats || {}),
+      dailyLog: (candidate.stats && candidate.stats.dailyLog) || {},
+    },
     boardProgress: candidate.boardProgress || {},
     srs: candidate.srs || {},
+    examHistory: Array.isArray(candidate.examHistory) ? candidate.examHistory : [],
   };
 }

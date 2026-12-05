@@ -7,17 +7,19 @@ import {
   prepareBoardMatcher,
   matchAnswer,
   buildMaskedHint,
+  buildSafeQuoteHint,
+  parseBatchInputs,
 } from "../js/matcher.js";
-import { computeNextSm2, getAcademicTitle } from "../js/srs.js";
+import { computeNextSm2, getAcademicTitle, getLeechSrsIds } from "../js/srs.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dataPath = path.join(__dirname, "..", "data", "questions.json");
 const data = JSON.parse(fs.readFileSync(dataPath, "utf-8"));
 
 console.log(`Loaded ${data.meta.boardCount} boards, ${data.meta.itemCount} items`);
-assert.equal(data.meta.boardCount, 90);
-assert.equal(data.meta.itemCount, 1536);
-assert.equal(data.meta.topics.length, 7);
+assert.equal(data.meta.boardCount, 140);
+assert.equal(data.meta.itemCount, 2336);
+assert.equal(data.meta.topics.length, 12);
 
 // 1. Turkish normalization tests
 assert.equal(normalizeText("İntörn / ŞİDDETLİ ÖĞRENME (Çocuk)"), "intorn siddetli ogrenme cocuk");
@@ -94,9 +96,28 @@ assert.ok(dep8, "dep-8 board must exist");
 const prepDep8 = prepareBoardMatcher(dep8.items);
 assert.equal(matchAnswer("fluoksetin", prepDep8, new Set()).status, "match");
 
-// 4. Hint masking sanity
+// 3c. Smoke-check all 5 new v4.0 modules (Psikoz, Travma, Yeme, Davranim, Uyku/KL)
+for (const [bid, query] of [
+  ["psikoz-8", "klozapin"],
+  ["travma-7", "TF-CBT"],
+  ["yeme-7", "FBT"],
+  ["davranim-6", "CRAFFT"],
+  ["kl_uyku-8", "siproheptadin"],
+]) {
+  const brd = data.boards.find((b) => b.id === bid);
+  assert.ok(brd, `${bid} board must exist`);
+  const prep = prepareBoardMatcher(brd.items);
+  assert.equal(matchAnswer(query, prep, new Set()).status, "match", `${bid} should match "${query}"`);
+}
+
+// 4. Hint masking & spoiler-free quote hint + batch parsing
 const hint = buildMaskedHint("Okuma bozukluğu (disleksi)");
 assert.ok(hint.includes("••"), `Hint should mask characters: ${hint}`);
+const klozItem = data.boards.find((b) => b.id === "psikoz-8").items.find((it) => it.yanit.includes("Klozapin"));
+const safeQ = buildSafeQuoteHint("Klozapin tedaviye dirençli şizofrenide üstün etkinliği kanıtlanmış tek ajandır.", klozItem);
+assert.ok(safeQ.includes("[••••]") && !safeQ.toLowerCase().includes("klozapin"), `Spoiler not masked: ${safeQ}`);
+assert.deepEqual(parseBatchInputs("metilfenidat, atomoksetin; guanfasin"), ["metilfenidat", "atomoksetin", "guanfasin"]);
+assert.deepEqual(parseBatchInputs("metilfenidat"), ["metilfenidat"]);
 
 // 5. SM-2 progression sanity
 let card = null;
@@ -114,5 +135,6 @@ assert.equal(card.lapses, 1);
 // 6. Academic rank calculation
 assert.equal(getAcademicTitle(0, 500, 0, 18).title, "İntörn");
 assert.equal(getAcademicTitle(450, 500, 17, 18).title, "Profesör");
+assert.deepEqual(getLeechSrsIds({ srs: { a: { lapses: 1 }, b: { lapses: 3 }, c: { lapses: 2 } } }), ["b", "c"]);
 
-console.log(`ALL TESTS PASSED (${data.meta.itemCount}/${data.meta.itemCount} self-match + 7 modules + Turkish clinical fuzzy matcher + SM-2)!`);
+console.log(`ALL TESTS PASSED (${data.meta.itemCount}/${data.meta.itemCount} self-match + 12 modules + spoiler-safe hints + batch parser + SM-2)!`);

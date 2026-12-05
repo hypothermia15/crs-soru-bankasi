@@ -327,3 +327,39 @@ export function buildMaskedHint(yanit) {
     })
     .join("");
 }
+
+export function buildSafeQuoteHint(alinti, item) {
+  if (!alinti) return "";
+  // Collect distinctive tokens from canonical answer & aliases to redact spoilers inside the hint quote
+  const redactStems = new Set();
+  const sources = [item?.yanit || "", ...(item?.aliases || [])];
+  for (const s of sources) {
+    for (const tok of tokenize(normalizeText(s))) {
+      if (tok.length >= 4 && !GENERIC_SINGLE_WORDS.has(tok)) {
+        redactStems.add(tok.slice(0, Math.min(tok.length, 6)));
+      }
+    }
+  }
+  const masked = alinti.replace(/[A-Za-zÇĞİÖŞÜçğıöşü0-9-]+/g, (word) => {
+    const nw = normalizeText(word);
+    if (nw.length < 4) return word;
+    for (const stem of redactStems) {
+      if (nw.startsWith(stem) || (stem.length >= 5 && nw.includes(stem))) {
+        return "[••••]";
+      }
+    }
+    return word;
+  });
+  return masked.length > 170 ? masked.slice(0, 168).trimEnd() + "…" : masked;
+}
+
+export function parseBatchInputs(rawInput) {
+  const s = (rawInput || "").trim();
+  if (!s) return [];
+  if (!/[,;\n]/.test(s)) return [s];
+  const parts = s
+    .split(/[,;\n]+/)
+    .map((p) => p.trim())
+    .filter((p) => p.length >= 2);
+  return parts.length >= 2 ? parts : [s];
+}

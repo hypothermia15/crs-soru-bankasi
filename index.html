@@ -3,13 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>ÇRS Soru Bankası — Aktif Hatırlama ve Aralıklı Tekrar</title>
-  <meta name="description" content="Çocuk ve Ergen Ruh Sağlığı ve Hastalıkları için 7 çekirdek konuda (Bipolar &amp; YDDB, DEHB, Depresyon &amp; İntihar, Kaygı/OKB/Tik, ÖÖB &amp; Dil-Konuşma, Otizm, Zihinsel Yetersizlik) 90 klinik pano, 9 alan, 5 akademik kademe ve 1.536 DOI/PMID kaynaklı maddeden oluşan etkileşimli aktif hatırlama ve SM-2 aralıklı tekrar platformu." />
+  <title>ÇRS Soru Bankası — Aktif Hatırlama, Uzmanlık Denemesi ve Aralıklı Tekrar</title>
+  <meta name="description" content="Çocuk ve Ergen Ruh Sağlığı ve Hastalıkları için 12 çekirdek modülde (Bipolar &amp; YDDB, DEHB, Depresyon, Kaygı/OKB/Tik, ÖÖB &amp; Dil, Otizm, Zihinsel Yetersizlik, Psikoz, Travma &amp; Bağlanma, Yeme, Davranım &amp; Madde, Uyku/Eliminasyon/K-L) 140 klinik pano, 9 alan, 5 akademik kademe ve 2.336 DOI/PMID kaynaklı maddeden oluşan çevrimdışı PWA aktif hatırlama, karma uzmanlık denemesi ve SM-2 aralıklı tekrar platformu." />
   <meta name="author" content="Doç. Dr. Miraç Barış Usta" />
   <meta name="theme-color" content="#f7f5f0" />
   <link rel="canonical" href="https://hypothermia15.github.io/crs-soru-bankasi/" />
-  <meta property="og:title" content="ÇRS Soru Bankası — Aktif Hatırlama ve SM-2 Aralıklı Tekrar" />
-  <meta property="og:description" content="Bipolar &amp; YDDB, DEHB, Depresyon &amp; İntihar, Kaygı/OKB/Tik, ÖÖB &amp; Dil-Konuşma, Otizm (OSB) ve Zihinsel Yetersizlik alanlarında 90 klinik pano, 1.536 doğrulanmış DOI/PMID kaynaklı madde, 5 akademik kademe ve SM-2 tekrar motoru." />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="assets/img/icon-192.png" />
+  <meta property="og:title" content="ÇRS Soru Bankası v4 — 12 Modül · 140 Pano · 2.336 Madde" />
+  <meta property="og:description" content="ÇRS çekirdek müfredatının 12 modülünde 140 klinik pano, 2.336 doğrulanmış DOI/PMID kaynaklı madde, Karma Uzmanlık Denemesi, Seminer Modu, Anki dışa aktarım ve SM-2 tekrar motoru." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://hypothermia15.github.io/crs-soru-bankasi/" />
   <meta property="og:site_name" content="ÇRS Soru Bankası" />
@@ -18,14 +20,14 @@
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="ÇRS Soru Bankası — Aktif Hatırlama ve SM-2 Aralıklı Tekrar" />
-  <meta name="twitter:description" content="7 çekirdek modül, 90 klinik pano, 9 alan, 5 akademik kademe ve 1.536 DOI/PMID kaynaklı maddeyle ÇRS uzmanlık hazırlığı." />
+  <meta name="twitter:title" content="ÇRS Soru Bankası v4 — 12 Modül · 140 Pano · 2.336 Madde" />
+  <meta name="twitter:description" content="12 çekirdek modül, 140 klinik pano, 2.336 DOI/PMID kaynaklı madde, Uzmanlık Denemesi, Seminer Modu ve çevrimdışı PWA." />
   <meta name="twitter:image" content="https://hypothermia15.github.io/crs-soru-bankasi/og-image.png" />
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,500;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=5" />
+  <link rel="stylesheet" href="css/styles.css?v=6" />
 </head>
 <body>
   <header class="site-header">
@@ -36,7 +38,7 @@
           <span class="brand-mark" aria-hidden="true">ÇRS</span>
           <span class="brand-text">
             <strong>ÇRS Soru Bankası</strong>
-            <small>Aktif Hatırlama · Aralıklı Tekrar</small>
+            <small>12 Modül · Aktif Hatırlama · SM-2</small>
           </span>
         </a>
       </div>
@@ -44,7 +46,11 @@
       <nav class="main-nav" aria-label="Ana menü">
         <button type="button" class="nav-btn active" data-tab="boards">
           <span>Panolar</span>
-          <span class="nav-pill" id="nav-boards-count">90</span>
+          <span class="nav-pill" id="nav-boards-count">140</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="exam">
+          <span>Deneme</span>
+          <span class="nav-pill" id="nav-exam-count">5</span>
         </button>
         <button type="button" class="nav-btn" data-tab="srs">
           <span>Tekrar</span>
@@ -52,12 +58,12 @@
         </button>
         <button type="button" class="nav-btn" data-tab="atlas">
           <span>Atlas</span>
-          <span class="nav-pill" id="nav-items-count">1536</span>
+          <span class="nav-pill" id="nav-items-count">2336</span>
         </button>
       </nav>
 
       <div class="header-actions">
-        <div class="streak-chip" id="streak-chip" title="Ardışık çalışma günü">
+        <div class="streak-chip" id="streak-chip" title="Ardışık çalışma günü ve bugünkü hedef">
           <span class="streak-dot" aria-hidden="true"></span>
           <span id="streak-value">0 gün</span>
         </div>
@@ -75,7 +81,7 @@
     <!-- Loading state -->
     <div class="loading-shell" id="loading-shell">
       <div class="spinner"></div>
-      <p>1.536 kaynaklı madde yükleniyor…</p>
+      <p>2.336 kaynaklı madde yükleniyor…</p>
     </div>
 
     <!-- TAB 1: BOARDS GALLERY -->
@@ -85,12 +91,13 @@
           <p class="eyebrow">Çocuk ve Ergen Ruh Sağlığı ve Hastalıkları · Doç. Dr. Miraç Barış Usta</p>
           <h1>Klinik bilgiyi şıklardan değil, bellekten çağırın.</h1>
           <p class="hero-sub">
-            <strong>Bipolar &amp; YDDB</strong>, <strong>DEHB</strong>, <strong>Depresyon &amp; İntihar</strong>, <strong>Kaygı, OKB &amp; Tik</strong>, <strong>ÖÖB &amp; Dil-Konuşma</strong>, <strong>Otizm (OSB)</strong> ve <strong>Zihinsel Yetersizlik</strong> modüllerinde toplam <strong>90 klinik pano</strong>, <strong>9 alan</strong> ve <strong>1.536 DOI/PMID kaynaklı madde</strong>.
-            Her panoda <em>İntörn</em> düzeyinden <em>Profesör</em> düzeyine kadar terimleri yazarak açın, kaçırdıklarınızı tek tıkla SM-2 tekrar kuyruğuna ekleyin.
+            ÇRS çekirdek müfredatını kapsayan <strong>12 klinik modülde</strong> toplam <strong>140 pano</strong>, <strong>9 alan</strong> ve <strong>2.336 doğrulanmış DOI/PMID kaynaklı madde</strong>.
+            Virgülle çoklu yanıt yazın, 3 aşamalı güvenli ipuçlarını açın, <strong>Uzmanlık Denemesi</strong> veya <strong>Asistan Semineri Modu</strong> ile çalışın; çevrimdışı PWA ve Anki dışa aktarımıyla her yerde kullanın.
           </p>
           <div class="hero-cta-row">
             <button type="button" class="btn btn-primary btn-lg" id="btn-daily-board">Günün Panosunu Aç</button>
-            <button type="button" class="btn btn-secondary btn-lg" id="btn-random-board">Rastgele Pano</button>
+            <button type="button" class="btn btn-secondary btn-lg" id="btn-start-exam-cta">Uzmanlık Denemesi</button>
+            <button type="button" class="btn btn-ghost btn-lg" id="btn-random-board">Rastgele Pano</button>
           </div>
           <div class="hero-metrics-bar">
             <div class="hero-ring-wrap" id="hero-mastery-ring" aria-hidden="true"></div>
@@ -100,8 +107,12 @@
                 <span>Açılan madde</span>
               </div>
               <div>
-                <strong id="hero-boards-started">0 / 90</strong>
+                <strong id="hero-boards-started">0 / 140</strong>
                 <span>Çalışılan pano</span>
+              </div>
+              <div>
+                <strong id="hero-today-goal">0 / 20</strong>
+                <span>Bugünkü hedef</span>
               </div>
               <div>
                 <strong id="hero-srs-due">0</strong>
@@ -112,12 +123,12 @@
         </div>
         <figure class="hero-plate">
           <img src="assets/img/kapak-levha.jpg?v=2" alt="Açık klinik başvuru kitabı, kum saati ve aralıklı tekrar eğrisi boyunca yükselen bilgi kartları suluboya kapak levhası" width="1200" height="675" loading="eager" />
-          <figcaption>7 klinik modül · 90 pano · 1.536 birebir alıntılı &amp; DOI/PMID kaynaklı madde</figcaption>
+          <figcaption>12 çekirdek modül · 140 pano · 2.336 birebir alıntılı &amp; DOI/PMID kaynaklı madde</figcaption>
         </figure>
 
         <div class="hero-scope-wrap">
           <div class="hero-scope-head">
-            <span class="scope-title">Mevcut 7 Çekirdek Modül (v3.0) — süzmek için bir modüle tıklayın</span>
+            <span class="scope-title">Mevcut 12 Çekirdek ÇRS Modülü (v4.0) — süzmek için bir modüle tıklayın</span>
             <span class="scope-note">9 klinik alan: Tanı · Klinik görünüm · Etiyoloji · Ayırıcı tanı · Eş tanı · Değerlendirme · Tedavi · Gidiş · Tarihçe</span>
           </div>
           <div class="hero-topics-grid" id="hero-topics-grid" role="group" aria-label="Modül kapsamı"></div>
@@ -137,7 +148,7 @@
             <option value="inprogress">Devam eden</option>
             <option value="completed">Tamamlanan (%80+)</option>
           </select>
-          <input type="search" id="filter-board-search" class="text-input" placeholder="Pano veya konu ara…" />
+          <input type="search" id="filter-board-search" class="text-input" placeholder="Pano, konu veya kavram ara…" />
         </div>
       </div>
 
@@ -146,16 +157,40 @@
 
     <!-- TAB 1B: ACTIVE BOARD PLAY VIEW -->
     <section class="tab-view hidden" id="view-play">
-      <div class="play-topbar">
+      <div class="exam-bar hidden" id="exam-bar">
+        <div class="exam-bar-left">
+          <span class="exam-pill">UZMANLIK DENEMESİ</span>
+          <strong id="exam-bar-step">Pano 1 / 5</strong>
+          <span class="sep">·</span>
+          <span>Toplam: <strong id="exam-bar-score">0</strong> puan</span>
+        </div>
+        <div class="exam-bar-right">
+          <span class="timer-display" id="exam-timer-display">15:00</span>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-exam-next">Sonraki Pano →</button>
+          <button type="button" class="btn btn-outline-danger btn-sm" id="btn-exam-finish">Sınavı Bitir</button>
+        </div>
+      </div>
+
+      <div class="play-topbar" id="play-topbar">
         <button type="button" class="btn btn-ghost" id="btn-back-boards">← Tüm Panolar</button>
         <div class="play-topbar-right">
-          <label class="timer-toggle" title="3 dakikalık süreli sınav modu">
+          <label class="timer-toggle" title="Ders veya asistan seminerinde projeksiyon ve kartlara tıklayarak açma modu">
+            <input type="checkbox" id="toggle-seminar" />
+            <span>Seminer Modu</span>
+          </label>
+          <label class="timer-toggle" id="timer-toggle-wrap" title="3 dakikalık süreli sınav modu">
             <input type="checkbox" id="toggle-timer" />
-            <span>3 dk Süreli Mod</span>
+            <span>3 dk Süreli</span>
           </label>
           <span class="timer-display hidden" id="timer-display">03:00</span>
-          <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-board">Panoyu Sıfırla</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-board-link" title="Bu panonun doğrudan bağlantısını kopyala">Linki Kopyala</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-board">Sıfırla</button>
         </div>
+      </div>
+
+      <div class="seminar-banner hidden" id="seminar-banner">
+        <span><strong>Seminer / Eğitmen Modu Açık:</strong> Asistanlar sözlü yanıt verdikçe herhangi bir gizli karta doğrudan tıklayarak açabilir veya yazarak eşleştirebilirsiniz.</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-seminar-hide-all">Tümünü Gizle</button>
       </div>
 
       <div class="play-header-card">
@@ -185,7 +220,7 @@
               type="text"
               id="recall-input"
               class="recall-input"
-              placeholder="Aklınıza gelen bir ölçüt, kavram, ilaç, test veya yazarı yazıp Enter'a basın…"
+              placeholder="Bir veya virgülle birden fazla terim yazıp Enter'a basın… (ör. metilfenidat, atomoksetin)"
               autocomplete="off"
               spellcheck="false"
             />
@@ -193,10 +228,10 @@
           </div>
           <div class="recall-toolbar">
             <div class="feedback-line" id="recall-feedback" aria-live="polite">
-              Türkçe veya İngilizce eş anlamlılar kabul edilir. Odaklanmak için <kbd>/</kbd> tuşuna basabilirsiniz.
+              Türkçe/İngilizce eş anlamlılar ve virgülle çoklu giriş desteklenir. Odaklanmak için <kbd>/</kbd> tuşuna basın.
             </div>
             <div class="recall-tools">
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-hint">İpucu Göster</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-hint">Sıradaki İpucu</button>
               <button type="button" class="btn btn-outline-danger btn-sm" id="btn-reveal-all">Tümünü Aç &amp; Bitir</button>
             </div>
           </div>
@@ -205,7 +240,8 @@
         <div class="finish-banner hidden" id="finish-banner">
           <div class="finish-summary" id="finish-summary"></div>
           <div class="finish-actions">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-enqueue-missed">Kaçırılanları Tekrar Kuyruğuna Ekle</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-enqueue-missed">Kaçırılanları Tekrara Ekle</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-finish-anki">Kaçırılanları Anki (.tsv)</button>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-next-board">Sonraki Pano →</button>
           </div>
         </div>
@@ -215,14 +251,64 @@
       <div class="cards-board" id="cards-board"></div>
     </section>
 
-    <!-- TAB 2: SM-2 SPACED REPETITION -->
+    <!-- TAB 2: KARMA SPECIALTY EXAM SIMULATOR -->
+    <section class="tab-view hidden" id="view-exam">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Karma Uzmanlık Sınavı Simülatörü</p>
+          <h2>Çok Panolu Süreli Uzmanlık Denemesi</h2>
+          <p class="section-sub">
+            12 çekirdek modülden rastgele seçilen panolarla gerçekçi, süre baskılı aktif hatırlama denemesi yapın. Oturum sonunda konu karnesi, yazdırılabilir PDF özet ve tek tıkla SM-2 / Anki aktarımı alın.
+          </p>
+        </div>
+      </div>
+
+      <div id="exam-report" class="exam-report hidden"></div>
+
+      <div class="exam-setup-grid" id="exam-setup-panel">
+        <div class="exam-config-card">
+          <h3>Deneme Yapılandırması</h3>
+          <div class="exam-field">
+            <span class="block-label">Pano Sayısı ve Toplam Süre</span>
+            <div class="exam-seg-group" id="exam-len-group" role="group" aria-label="Pano sayısı">
+              <button type="button" class="seg-btn" data-exam-len="3">3 Pano · 9 dk</button>
+              <button type="button" class="seg-btn active" data-exam-len="5">5 Pano · 15 dk (Önerilen)</button>
+              <button type="button" class="seg-btn" data-exam-len="7">7 Pano · 21 dk</button>
+            </div>
+          </div>
+
+          <div class="exam-field">
+            <span class="block-label">Modül Kapsamı (<span id="exam-selected-count">12 / 12 modül</span>)</span>
+            <div class="exam-topic-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-exam-topics-all">Tümünü Seç</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-exam-topics-neuro">Nörogelişimsel (4)</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-exam-topics-mood">Duygudurum &amp; Psikoz (3)</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-exam-topics-clear">Temizle</button>
+            </div>
+            <div class="exam-topics-picker" id="exam-topics-picker"></div>
+          </div>
+
+          <div class="exam-start-row">
+            <button type="button" class="btn btn-primary btn-lg" id="btn-launch-exam">Denemeyi Başlat →</button>
+            <span class="muted">İpuçları sınav boyunca açıktır; kalan süre tüm panolar arasında ortaktır.</span>
+          </div>
+        </div>
+
+        <div class="exam-history-card">
+          <h3>Son Deneme Geçmişiniz</h3>
+          <div id="exam-history-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SM-2 SPACED REPETITION -->
     <section class="tab-view hidden" id="view-srs">
       <div class="section-head">
         <div>
           <p class="eyebrow">SM-2 Aralıklı Tekrar Motoru</p>
           <h2>Kişisel Tekrar Oturumu</h2>
           <p class="section-sub">
-            Panolarda kaçırdığınız veya aşağıdan seçtiğiniz maddeler bilimsel unutma eğrisine göre tekrar karşınıza gelir.
+            Panolarda veya denemelerde kaçırdığınız maddeler bilimsel unutma eğrisine göre tekrar karşınıza gelir; ≥2 kez kaçırılan zor kartlar otomatik işaretlenir.
           </p>
         </div>
         <div class="srs-kpi-row">
@@ -238,6 +324,10 @@
             <strong id="srs-kpi-mature">0</strong>
             <span>Olgunlaşmış (≥14g)</span>
           </div>
+          <button type="button" class="kpi-box kpi-box-btn" id="btn-srs-leech-toggle" title="≥2 kez kaçırılan zorlanılan kartları süz">
+            <strong id="srs-kpi-leech">0</strong>
+            <span>Zorlanılan (≥2 hata)</span>
+          </button>
         </div>
       </div>
 
@@ -250,7 +340,7 @@
         </div>
         <div class="srs-builder-controls">
           <select id="srs-add-topic" class="select-input">
-            <option value="all">Tüm konular</option>
+            <option value="all">Tüm konular (12 modül)</option>
           </select>
           <select id="srs-add-domain" class="select-input">
             <option value="all">Tüm alanlar</option>
@@ -273,35 +363,43 @@
         <div class="srs-builder-msg" id="srs-builder-msg"></div>
       </div>
 
+      <div id="srs-leech-banner" class="leech-banner hidden">
+        <span><strong>Zorlanılan Kartlar Kipi:</strong> ≥2 kez "Tekrar" işaretlediğiniz kartları çalışıyorsunuz.</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-srs-leech-exit">Tüm Vadeli Kartlara Dön</button>
+      </div>
+
       <div id="srs-stage" class="srs-stage"></div>
     </section>
 
-    <!-- TAB 3: SEARCHABLE REFERENCE ATLAS & ANALYTICS -->
+    <!-- TAB 4: SEARCHABLE REFERENCE ATLAS & ANALYTICS -->
     <section class="tab-view hidden" id="view-atlas">
       <div class="section-head">
         <div>
           <p class="eyebrow">Doğrulanmış Literatür Havuzu</p>
           <h2>Kaynaklı Atlas &amp; İlerleme Analizi</h2>
           <p class="section-sub">
-            1.536 maddenin tamamında yanıt, eş anlamlılar, birebir literatür alıntısı ve DOI/PMID bağlantısıyla arama yapın.
+            2.336 maddenin tamamında yanıt, eş anlamlılar, birebir literatür alıntısı ve DOI/PMID bağlantısıyla arama yapın; filtrelenmiş desteyi Anki (.tsv) veya PDF çalışma föyü olarak indirin.
           </p>
         </div>
         <div class="backup-actions">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">Yedek İndir (JSON)</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-export-anki">Anki İndir (.tsv)</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-print-atlas">Çalışma Föyü (PDF)</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">Yedek (JSON)</button>
           <label class="btn btn-secondary btn-sm file-btn">
             Yedek Yükle
             <input type="file" id="input-import-json" accept=".json,application/json" hidden />
           </label>
-          <button type="button" class="btn btn-outline-danger btn-sm" id="btn-clear-all">İlerlemeyi Sıfırla</button>
+          <button type="button" class="btn btn-outline-danger btn-sm" id="btn-clear-all">Sıfırla</button>
         </div>
       </div>
 
       <div class="analytics-grid" id="analytics-grid"></div>
+      <div class="heatmap-card" id="activity-heatmap-card"></div>
 
       <div class="filter-bar">
         <div class="filter-controls atlas-filters">
-          <input type="search" id="atlas-search" class="text-input atlas-search" placeholder="Yanıt, soru, alıntı, yazar veya DOI/PMID ara… (ör. lityum, Kanner, FMR1, ADOS)" />
-          <select id="atlas-topic" class="select-input"><option value="all">Tüm konular</option></select>
+          <input type="search" id="atlas-search" class="text-input atlas-search" placeholder="Yanıt, soru, alıntı, yazar veya DOI/PMID ara… (ör. klozapin, TF-CBT, FBT, CRAFFT, CAPD)" />
+          <select id="atlas-topic" class="select-input"><option value="all">Tüm konular (12 modül)</option></select>
           <select id="atlas-domain" class="select-input"><option value="all">Tüm alanlar</option></select>
           <select id="atlas-rank" class="select-input">
             <option value="all">Tüm kademeler</option>
@@ -353,6 +451,11 @@
         </div>
       </div>
 
+      <div class="modal-block hidden" id="modal-bridges-block">
+        <span class="block-label">İlgili ÇRS Rehberinde Derinleş</span>
+        <div class="bridge-links" id="modal-bridges"></div>
+      </div>
+
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary btn-sm" id="modal-srs-toggle"></button>
         <button type="button" class="btn btn-primary btn-sm" id="modal-done-btn">Kapat</button>
@@ -366,14 +469,14 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <div>
-        <strong>ÇRS Soru Bankası</strong> — Doç. Dr. Miraç Barış Usta (<a href="https://github.com/hypothermia15" target="_blank" rel="noopener noreferrer">hypothermia15</a>) · <a href="https://miracbarisusta.com/rehberler/">Tüm Rehberler</a>
+        <strong>ÇRS Soru Bankası v4.0</strong> — Doç. Dr. Miraç Barış Usta (<a href="https://github.com/hypothermia15" target="_blank" rel="noopener noreferrer">hypothermia15</a>) · <a href="https://miracbarisusta.com/rehberler/">Tüm Rehberler</a>
       </div>
       <p class="disclaimer">
-        Bu araç tıp öğrencileri, çocuk ve ergen psikiyatrisi asistanları ve hekimler için <strong>eğitim ve öz-değerlendirme</strong> amacıyla hazırlanmıştır; klinik tanı veya tedavi kararlarının yerine geçmez. Tüm ilerleme verileri yalnızca kendi tarayıcınızda (<code>localStorage</code>) saklanır.
+        Bu araç tıp öğrencileri, çocuk ve ergen psikiyatrisi asistanları ve hekimler için <strong>eğitim ve öz-değerlendirme</strong> amacıyla hazırlanmıştır; klinik tanı veya tedavi kararlarının yerine geçmez. Çevrimdışı PWA olarak çalışır; tüm ilerleme verileri yalnızca kendi tarayıcınızda (<code>localStorage</code>) saklanır.
       </p>
     </div>
   </footer>
 
-  <script type="module" src="js/app.js?v=5"></script>
+  <script type="module" src="js/app.js?v=6"></script>
 </body>
 </html>
