@@ -110,6 +110,54 @@ for (const [bid, query] of [
   assert.equal(matchAnswer(query, prep, new Set()).status, "match", `${bid} should match "${query}"`);
 }
 
+// 3d. Flexible clinical shorthand tests (short roots, prefixes, durations, synonyms, ambiguity & already-guard)
+for (const [bid, query] of [
+  ["bp-1", "uyku"],
+  ["bp-1", "uyku azalması"],
+  ["bp-1", "7 gün"],
+  ["bp-1", "1 hafta"],
+  ["bp-1", "karma"],
+  ["bp-1", "psikoz"],
+  ["bp-1", "öfori"],
+  ["bp-2", "6 yaş"],
+  ["bp-2", "18 yaş"],
+  ["bp-2", "3 ay"],
+  ["bp-2", "kokgb"],
+  ["bp-4", "aile öyküsü"],
+  ["dep-1", "2 hafta"],
+  ["dep-1", "14 gün"],
+  ["dep-1", "kilo"],
+  ["osb-1", "rutin"],
+  ["osb-1", "göz teması"],
+  ["psikoz-8", "klozap"],
+  ["psikoz-8", "distoni"],
+  ["psikoz-8", "katatoni"],
+  ["kl_uyku-1", "kabus"],
+]) {
+  const prep = prepareBoardMatcher(data.boards.find((b) => b.id === bid).items);
+  assert.equal(matchAnswer(query, prep, new Set()).status, "match", `Flexible shorthand failed: ${bid} "${query}"`);
+}
+
+// Ambiguity check: "uyku" on kl_uyku-1 (multiple sleep cards) must NOT blindly unlock a random card
+{
+  const prepUyku = prepareBoardMatcher(data.boards.find((b) => b.id === "kl_uyku-1").items);
+  const resAmb = matchAnswer("uyku", prepUyku, new Set());
+  assert.equal(resAmb.status, "ambiguous", `Expected ambiguous for "uyku" on kl_uyku-1, got ${resAmb.status}`);
+  assert.ok(resAmb.count >= 3);
+}
+
+// Exact-already guard: typing "klozapin" twice on psikoz-8 must return "already", NOT unlock side-effects card
+{
+  const prepPsik8 = prepareBoardMatcher(data.boards.find((b) => b.id === "psikoz-8").items);
+  const r1 = matchAnswer("klozapin", prepPsik8, new Set());
+  assert.equal(r1.status, "match");
+  const r2 = matchAnswer("klozapin", prepPsik8, new Set([r1.item.id]));
+  assert.equal(r2.status, "already", `Second "klozapin" should be already, got ${r2.status}`);
+}
+
+// Strict mode check: flexible:false rejects 4-char single root "uyku" on bp-1
+assert.notEqual(matchAnswer("uyku", prepBp1, new Set(), { flexible: false }).status, "match");
+
 // 4. Hint masking & spoiler-free quote hint + batch parsing
 const hint = buildMaskedHint("Okuma bozukluğu (disleksi)");
 assert.ok(hint.includes("••"), `Hint should mask characters: ${hint}`);

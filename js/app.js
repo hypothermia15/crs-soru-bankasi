@@ -205,7 +205,7 @@ let PLAY = {
   prepared: [],
   foundIds: new Set(),
   hintLevels: new Map(), // itemId -> 1 | 2 | 3
-  closeHintId: null,
+  closeHintIds: new Set(),
   revealedAll: false,
   lastFoundId: null,
   seminarMode: false,
@@ -660,7 +660,7 @@ function openBoard(boardId, opts = {}) {
     prepared: prepareBoardMatcher(board.items),
     foundIds: initialFound,
     hintLevels: initialHints,
-    closeHintId: null,
+    closeHintIds: new Set(),
     revealedAll: false,
     lastFoundId: null,
     seminarMode: isExam ? false : $("toggle-seminar").checked,
@@ -702,7 +702,7 @@ function openBoard(boardId, opts = {}) {
   $("recall-input").disabled = false;
   $("finish-banner").classList.add("hidden");
   setFeedback(
-    "Türkçe/İngilizce eş anlamlılar ve virgülle çoklu giriş desteklenir. Odaklanmak için / tuşuna basın.",
+    "Kısa klinik kökler, kısaltmalar (BDT, SSRI, 7 gün), Türkçe/İngilizce eş anlamlılar ve virgülle çoklu giriş kabul edilir. Odaklanmak için / tuşuna basın.",
     ""
   );
 
@@ -778,7 +778,7 @@ function renderPlayState() {
       const isFound = PLAY.foundIds.has(it.id);
       const isMissed = !isFound && PLAY.revealedAll;
       const hintLevel = !isFound && !isMissed ? PLAY.hintLevels.get(it.id) || 0 : 0;
-      const isClose = !isFound && !isMissed && PLAY.closeHintId === it.id;
+      const isClose = !isFound && !isMissed && PLAY.closeHintIds.has(it.id);
       const justFound = PLAY.lastFoundId === it.id;
       const isSeminarHidden = PLAY.seminarMode && !EXAM.active && !isFound && !isMissed;
 
@@ -881,7 +881,7 @@ function setFeedback(text, kind) {
 function recordFoundItem(item) {
   PLAY.foundIds.add(item.id);
   PLAY.lastFoundId = item.id;
-  if (PLAY.closeHintId === item.id) PLAY.closeHintId = null;
+  PLAY.closeHintIds.delete(item.id);
   STATE.stats.totalRevealedCorrect = (STATE.stats.totalRevealedCorrect || 0) + 1;
   if (EXAM.active) {
     if (!EXAM.foundByBoard[PLAY.boardId]) EXAM.foundByBoard[PLAY.boardId] = new Set();
@@ -896,10 +896,12 @@ function handleRecallSubmit(e) {
   const raw = input.value.trim();
   if (!raw) return;
 
+  const matchOpts = { flexible: STATE.flexibleMatch !== false };
+
   // 1. Try whole phrase first (protects answers that naturally include punctuation)
-  const fullRes = matchAnswer(raw, PLAY.prepared, PLAY.foundIds);
+  const fullRes = matchAnswer(raw, PLAY.prepared, PLAY.foundIds, matchOpts);
   if (fullRes.status === "match") {
-    PLAY.closeHintId = null;
+    PLAY.closeHintIds.clear();
     recordFoundItem(fullRes.item);
     touchActivity(STATE, 1);
     persistBoardProgress(EXAM.active);
@@ -918,17 +920,20 @@ function handleRecallSubmit(e) {
     const matched = [];
     const already = [];
     const missed = [];
+    const closeIds = new Set();
     let closeCandidate = null;
 
     for (const part of parts) {
-      const r = matchAnswer(part, PLAY.prepared, PLAY.foundIds);
+      const r = matchAnswer(part, PLAY.prepared, PLAY.foundIds, matchOpts);
       if (r.status === "match") {
         recordFoundItem(r.item);
         matched.push(r.item);
       } else if (r.status === "already") {
         already.push(r.item.yanit);
-      } else if (r.status === "close") {
+      } else if (r.status === "close" || r.status === "ambiguous") {
         closeCandidate = r.item;
+        if (r.items) r.items.forEach((x) => closeIds.add(x.id));
+        else if (r.item) closeIds.add(r.item.id);
         missed.push(part);
       } else {
         missed.push(part);
@@ -936,7 +941,7 @@ function handleRecallSubmit(e) {
     }
 
     if (matched.length > 0) {
-      PLAY.closeHintId = closeCandidate ? closeCandidate.id : null;
+      PLAY.closeHintIds = closeIds;
       touchActivity(STATE, matched.length);
       persistBoardProgress(EXAM.active);
       input.value = "";
@@ -953,9 +958,9 @@ function handleRecallSubmit(e) {
     }
 
     if (closeCandidate) {
-      PLAY.closeHintId = closeCandidate.id;
+      PLAY.closeHintIds = closeIds;
       setFeedback(
-        `Çoklu girişte eşleşen olmadı; bir terim "${closeCandidate.kademe}" kartına çok yaklaştı (vurgulandı).`,
+        `Çoklu girişte eşleşen olmadı; ilgili kart(lar) vurgulandı — biraz daha özgül terim deneyin.`,
         "warn"
       );
       renderPlayState();
@@ -971,18 +976,25 @@ function handleRecallSubmit(e) {
 
   // 3. Single-entry non-match outcomes
   if (fullRes.status === "already") {
-    PLAY.closeHintId = null;
+    PLAY.closeHintIds.clear();
     setFeedback(`Bu madde zaten açıldı: "${fullRes.item.yanit}". Farklı bir madde deneyin.`, "warn");
     input.select();
-  } else if (fullRes.status === "close") {
-    PLAY.closeHintId = fullRes.item.id;
+  } else if (fullRes.status === "ambiguous") {
+    PLAY.closeHintIds = new Set((fullRes.items || []).map((x) => x.id));
     setFeedback(
-      `Çok yaklaştınız! İlgili ${fullRes.item.kademe} kartı panoda vurgulandı — tam klinik terimi veya ipucunu deneyin.`,
+      `"${raw}" bu panoda ${fullRes.count} gizli kartta geçiyor (vurgulandı) — ayırt etmek için bir kelime daha ekleyin.`,
+      "warn"
+    );
+    renderPlayState();
+  } else if (fullRes.status === "close") {
+    PLAY.closeHintIds = new Set([fullRes.item.id]);
+    setFeedback(
+      `Çok yaklaştınız! İlgili ${fullRes.item.kademe} kartı panoda vurgulandı — bir kelime daha ekleyin veya karttaki İpucu'nu açın.`,
       "warn"
     );
     renderPlayState();
   } else {
-    PLAY.closeHintId = null;
+    PLAY.closeHintIds.clear();
     setFeedback(`"${raw}" bu panodaki kalan maddelerle eşleşmedi.`, "err");
     input.classList.remove("shake");
     void input.offsetWidth;
@@ -1665,7 +1677,7 @@ function renderSrsStage() {
       const val = ($("srs-recall-input").value || "").trim();
       if (!val) return;
       const singlePrepared = prepareBoardMatcher([item]);
-      const res = matchAnswer(val, singlePrepared, new Set());
+      const res = matchAnswer(val, singlePrepared, new Set(), { flexible: STATE.flexibleMatch !== false });
       if (res.status === "match") {
         SRS_SESSION.flipped = true;
         SRS_SESSION.typedStatus = { kind: "ok", msg: "✓ Tam isabet!" };
@@ -2122,6 +2134,9 @@ function handleHashRoute() {
 async function init() {
   applyTheme(STATE.theme || "light");
   applyFontScale(STATE.fontScale || 1);
+  if ($("toggle-flexible")) {
+    $("toggle-flexible").checked = STATE.flexibleMatch !== false;
+  }
 
   if (
     "serviceWorker" in navigator &&
@@ -2269,6 +2284,15 @@ function bindEvents() {
     openBoard(PLAY.boardId);
     toast("Pano ilerlemesi sıfırlandı.");
   });
+  $("toggle-flexible").addEventListener("change", (e) => {
+    STATE.flexibleMatch = e.target.checked;
+    saveState(STATE);
+    toast(
+      STATE.flexibleMatch
+        ? "Esnek kabul açık: kısa kökler, kısaltmalar ve tekil terimler kabul edilir."
+        : "Sıkı eşleşme açık: daha tam klinik ifade gerekir."
+    );
+  });
   $("toggle-seminar").addEventListener("change", (e) => {
     setSeminarMode(e.target.checked);
     toast(e.target.checked ? "Seminer / Eğitmen Modu açıldı." : "Seminer Modu kapatıldı.");
@@ -2276,7 +2300,7 @@ function bindEvents() {
   $("btn-seminar-hide-all").addEventListener("click", () => {
     PLAY.foundIds.clear();
     PLAY.hintLevels.clear();
-    PLAY.closeHintId = null;
+    PLAY.closeHintIds.clear();
     PLAY.revealedAll = false;
     $("recall-input").disabled = false;
     $("finish-banner").classList.add("hidden");

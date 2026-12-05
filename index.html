@@ -174,6 +174,10 @@
       <div class="play-topbar" id="play-topbar">
         <button type="button" class="btn btn-ghost" id="btn-back-boards">← Tüm Panolar</button>
         <div class="play-topbar-right">
+          <label class="timer-toggle" title="Kısa klinik kökler, 4+ harfli ön ekler, kısaltmalar ve panoda tekil anahtar kelimeleri kabul et">
+            <input type="checkbox" id="toggle-flexible" checked />
+            <span>Esnek kabul</span>
+          </label>
           <label class="timer-toggle" title="Ders veya asistan seminerinde projeksiyon ve kartlara tıklayarak açma modu">
             <input type="checkbox" id="toggle-seminar" />
             <span>Seminer Modu</span>
@@ -220,7 +224,7 @@
               type="text"
               id="recall-input"
               class="recall-input"
-              placeholder="Bir veya virgülle birden fazla terim yazıp Enter'a basın… (ör. metilfenidat, atomoksetin)"
+              placeholder="Kısa kök, kısaltma veya virgülle çoklu terim yazın… (ör. uyku, 7 gün, BDT, klozapin)"
               autocomplete="off"
               spellcheck="false"
             />
@@ -228,7 +232,7 @@
           </div>
           <div class="recall-toolbar">
             <div class="feedback-line" id="recall-feedback" aria-live="polite">
-              Türkçe/İngilizce eş anlamlılar ve virgülle çoklu giriş desteklenir. Odaklanmak için <kbd>/</kbd> tuşuna basın.
+              Kısa klinik kökler, kısaltmalar (BDT, SSRI, 7 gün), Türkçe/İngilizce eş anlamlılar ve virgülle çoklu giriş kabul edilir. Odaklanmak için <kbd>/</kbd> tuşuna basın.
             </div>
             <div class="recall-tools">
               <button type="button" class="btn btn-secondary btn-sm" id="btn-hint">Sıradaki İpucu</button>
@@ -477,6 +481,6 @@
     </div>
   </footer>
 
-  <script type="module" src="js/app.js?v=6"></script>
+  <script type="module" src="js/app.js?v=7"></script>
 </body>
 </html>

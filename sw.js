@@ -1,10 +1,10 @@
 // ÇRS Soru Bankası — Çevrimdışı PWA Service Worker (v4.0)
-const CACHE_NAME = "crs-soru-bankasi-v4";
+const CACHE_NAME = "crs-soru-bankasi-v4.1";
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./css/styles.css?v=6",
-  "./js/app.js?v=6",
+  "./js/app.js?v=7",
   "./js/matcher.js",
   "./js/srs.js",
   "./data/questions.json?v=4",
