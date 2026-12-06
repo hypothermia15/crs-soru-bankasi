@@ -1,26 +1,23 @@
-MIT License (Code) & CC BY-NC 4.0 Notice (Educational Content)
+ÇRS Soru Bankası — Çocuk ve Ergen Ruh Sağlığı Etkileşimli Aktif Hatırlama ve Aralıklı Tekrar Platformu
+© 2026 Doç. Dr. Miraç Barış Usta (Ondokuz Mayıs Üniversitesi Tıp Fakültesi, Çocuk ve Ergen Ruh Sağlığı ve Hastalıkları AD).
+Tüm hakları saklıdır / All Rights Reserved.
 
-Copyright (c) 2026 Doç. Dr. Miraç Barış Usta (hypothermia15)
+Kullanım ve Telif Koşulları
+---------------------------
+1. İzin Verilen Kullanım: Bu etkileşimli eğitim kaynağını çevrimiçi olarak kişisel öğrenme ve akademik eğitim amacıyla görüntüleyebilir, bilimsel atıf kurallarına uyarak ve kaynak göstererek kısa alıntı yapabilir, sayfaya doğrudan bağlantı (link) verebilirsiniz.
+2. Yasaklanan Kullanımlar: Yazılım kodunun, klinik veri setlerinin, soru bankalarının, vaka kurgularının, görsellerin veya arayüz tasarımının tamamının ya da bir bölümünün yazarın önceden yazılı izni olmaksızın kopyalanması, çoğaltılması, başka bir depoda/sitede yeniden yayınlanması, değiştirilmesi, türev eser üretilmesi veya ticari amaçla kullanılması 5846 sayılı Fikir ve Sanat Eserleri Kanunu ve uluslararası telif hukuku uyarınca yasaktır.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Veri Seti Koruma Bildirimi: Derlenmiş soru havuzu (`data/questions.json`, 20 modül, 220 klinik pano, 3.296 madde) kriptografik kaynak izi (provenance watermark) içerir; veri setinin başka uygulamalara veya soru bankalarına aktarılması yasaktır.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Klinik Sorumluluk Reddi
+-----------------------
+Bu çalışma hekim, asistan, tıp öğrencisi eğitimi ve bilgilendirme amaçlıdır; bireysel klinik değerlendirme, tanı veya tedavi kararının yerini tutmaz. Atıf yapılan bilimsel yayınların, kılavuzların ve tanı ölçütlerinin hakları kendi yazar ve yayıncılarına aittir.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Otomatik Kazıma ve Yapay Zekâ Eğitimi Yasağı (TDM Opt-Out)
+----------------------------------------------------------
+Bu depodaki hiçbir metin, klinik veri seti, soru havuzu, vaka kurgusu, görsel levha veya kaynak kod; otomatik botlarla kazınamaz (web scraping / crawling), toplu veri tabanlarına aktarılamaz ve büyük dil modelleri (LLM) dahil hiçbir yapay zekâ veya makine öğrenmesi sisteminin eğitimi, ince ayarı (fine-tuning) ya da RAG veri havuzu için kullanılamaz (5846 sayılı Fikir ve Sanat Eserleri Kanunu ve AB DSM Direktifi Madde 4(3) kapsamında tüm metin/veri madenciliği hakları saklıdır).
 
----
-Educational Question Bank Data Notice (`data/*.csv`, `data/questions.json`):
-Licensed under Creative Commons Attribution-NonCommercial 4.0 International
-(CC BY-NC 4.0). Attribution required for non-commercial educational reuse.
+English Summary — All Rights Reserved & No AI Training
+------------------------------------------------------
+Copyright © 2026 Assoc. Prof. Miraç Barış Usta (Ondokuz Mayıs University, Department of Child and Adolescent Psychiatry). All rights reserved.
+Personal online viewing for educational purposes, brief scholarly quotation with proper citation, and direct linking are permitted. Any unauthorized copying, reproduction, cloning/forking for republication, modification, derivative works, commercial use, automated scraping, dataset extraction, or use in AI/ML model training is strictly prohibited without prior written permission from the copyright holder.

@@ -4,3 +4,6 @@ __pycache__/
 *.pyc
 .vscode/
 .idea/
+# Özel yerel kaynak arşivi koruması
+data/*.csv
+scripts/build_data.py

@@ -25,7 +25,7 @@ jobs:
       - name: Stage clean static bundle
         run: |
           mkdir -p _site/data
-          cp -r index.html .nojekyll favicon.svg og-image.png manifest.webmanifest sw.js css js assets _site/
+          cp -r index.html .nojekyll robots.txt telif-koruma.js favicon.svg og-image.png manifest.webmanifest sw.js css js assets _site/
           cp data/questions.json _site/data/questions.json
       - name: Setup Pages
         uses: actions/configure-pages@v6

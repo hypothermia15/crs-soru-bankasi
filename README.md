@@ -63,17 +63,9 @@ Ardından tarayıcıda `http://localhost:8080` adresini açın.
 
 ---
 
-## Yeni Soru Bankası CSV'si Ekleme
+## Veri Bütünlüğü ve Eşleştirici Testleri
 
-`data/` klasörüne aynı 13 sütunlu şemaya sahip yeni bir `*-v2.csv` dosyası ekleyip derleme betiğini çalıştırmanız yeterlidir:
-
-```bash
-python scripts/build_data.py
-```
-
-Betik tüm sütunları ve kademe etiketlerini doğrular, `data/questions.json` dosyasını otomatik olarak günceller.
-
-### Testleri Çalıştırma
+Derlenmiş çalışma zamanı soru paketi (`data/questions.json`) telif filigranı ve kriptografik kaynak izi içerir; ham CSV üretim kaynakları yazarın özel arşivinde tutulur. Eşleştirici ve veri bütünlüğü testlerini çalıştırmak için:
 
 ```bash
 node scripts/test_matcher.mjs
@@ -94,8 +86,7 @@ Bu platform tıp öğrencileri, çocuk ve ergen psikiyatrisi asistanları ve hek
 
 ---
 
-## Lisans ve Atıf
+## Lisans ve Telif Hakkı
 
-* **Yazılım kodu (`index.html`, `css/`, `js/`, `scripts/`):** MIT Lisansı ([LICENSE](LICENSE)).
-* **Eğitim soru bankası verileri (`data/`):** CC BY-NC 4.0 (Kaynak göstererek ticari olmayan eğitim amaçlı kullanılabilir).
-* Akademik atıf için [CITATION.cff](CITATION.cff) dosyasını kullanabilirsiniz.
+© 2026 Doç. Dr. Miraç Barış Usta (Ondokuz Mayıs Üniversitesi Tıp Fakültesi, Çocuk ve Ergen Ruh Sağlığı ve Hastalıkları AD). **Tüm hakları saklıdır** ([LICENSE](LICENSE)).
+Platform çevrimiçi bireysel eğitim amacıyla görüntülenebilir ve bilimsel atıf kurallarına uyularak kaynak gösterilebilir ([CITATION.cff](CITATION.cff)); izinsiz kopyalama, yeniden yayınlama, veri kazıma (scraping) ve yapay zekâ eğitimi yasaktır.

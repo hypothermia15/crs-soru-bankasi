@@ -1,16 +1,16 @@
 cff-version: 1.2.0
 title: "ÇRS Soru Bankası: Çocuk ve Ergen Ruh Sağlığı için Etkileşimli Aktif Hatırlama ve Aralıklı Tekrar Platformu"
-message: "Bu yazılımı veya eğitim veri setini akademik çalışmalarda ya da eğitim programlarında kullanırsanız lütfen aşağıdaki şekilde atıf yapın."
+message: "Bu etkileşimli eğitim platformunu akademik çalışmalarda veya uzmanlık eğitiminde kullanırsanız lütfen aşağıdaki şekilde atıf yapın. Tüm hakları saklıdır."
 type: software
 authors:
   - family-names: "Usta"
     given-names: "Miraç Barış"
     affiliation: "Ondokuz Mayıs Üniversitesi Tıp Fakültesi, Çocuk ve Ergen Ruh Sağlığı ve Hastalıkları Anabilim Dalı"
-version: "6.0.0"
+    orcid: "https://orcid.org/0000-0002-1573-3165"
+version: "6.1.0"
 date-released: "2026-12-06"
 repository-code: "https://github.com/hypothermia15/crs-soru-bankasi"
-url: "https://miracbarisusta.com"
-license: "MIT"
+url: "https://hypothermia15.github.io/crs-soru-bankasi/"
 keywords:
   - "child and adolescent psychiatry"
   - "medical education"
