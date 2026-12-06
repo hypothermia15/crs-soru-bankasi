@@ -44,20 +44,24 @@ const TOPIC_COLORS = {
   travma: "#dc2626",
   yeme: "#ea580c",
   zy: "#9a3412",
+  okul_bep: "#0369a1",
+  aile_sistem: "#c2410c",
+  psikometri: "#6d28d9",
+  acil_kriz: "#dc2626",
 };
 
 const MODULE_CLUSTERS = {
   neuro: new Set(["gelisim", "norobiyoloji", "osb", "dehb", "oob", "zy"]),
-  mood: new Set(["bp", "dep", "kaygi", "psikoz", "ergen_kimlik"]),
-  clinical: new Set(["travma", "davranim", "yeme", "kl_uyku", "pediatrik_kl"]),
-  practice: new Set(["psikofarma", "terapi_ebm", "etik_adli", "klinik_vaka"]),
+  mood: new Set(["bp", "dep", "kaygi", "psikoz", "ergen_kimlik", "aile_sistem"]),
+  clinical: new Set(["travma", "davranim", "yeme", "kl_uyku", "pediatrik_kl", "okul_bep"]),
+  practice: new Set(["psikofarma", "acil_kriz", "terapi_ebm", "psikometri", "etik_adli", "klinik_vaka"]),
 };
 
 const CLUSTER_NAMES = {
   neuro: "Nörogelişim, Bebeklik & Nörobilim",
-  mood: "Duygudurum, Kaygı, Psikoz & Ergen",
-  clinical: "Travma, Davranım, Yeme & K-L",
-  practice: "Farmakoloji, Terapi, Adli & Vinyet",
+  mood: "Duygudurum, Kaygı, Ergen & Aile",
+  clinical: "Travma, Davranım, Yeme, K-L & Okul",
+  practice: "Farmakoloji, Acil, Terapi, Psikometri & Vinyet",
 };
 
 const PRE_LAUNCH_DEADLINE = Date.parse("2026-12-12T00:00:00+03:00");
@@ -91,6 +95,7 @@ function findEcosystemBridges(item, board) {
 
   if (
     board.topicSlug === "psikofarma" ||
+    board.topicSlug === "acil_kriz" ||
     board.alan === "Tedavi" ||
     /\b(lityum|valpro|lamotrij|risperid|aripipraz|klozapin|olanzapin|ketiapin|haloperidol|paliperidon|metilfenidat|amfetamin|lisdeksamfetamin|atomoksetin|guanfasin|klonidin|fluoksetin|sertralin|essitalopram|fluvoksamin|ssri|snri|antipsikotik|stimulan|uyarici|naltrekson|bupropion|melatonin|desmopressin|imipramin|benzodiazepin|antidepresan|farmak|ilac|doz|titrasyon|cyp)\b/.test(
       text
@@ -108,6 +113,7 @@ function findEcosystemBridges(item, board) {
   if (
     board.topicSlug === "kl_uyku" ||
     board.topicSlug === "pediatrik_kl" ||
+    board.topicSlug === "acil_kriz" ||
     /\b(deliryum|konsultasyon|ameliyat|perioperatif|qtc|serotonin sendrom|noroleptik malign|nms|katatoni|anestezi|pediatrik|toksikoloji|antidot)\b/.test(
       text
     )
@@ -159,6 +165,7 @@ function findEcosystemBridges(item, board) {
   }
 
   if (
+    board.topicSlug === "psikometri" ||
     board.alan === "Değerlendirme" ||
     /\b(olcek|puan|tarama|m chat|ados|adi r|cbcl|conners|vanderbilt|cdi|rcads|scared|cy bocs|y bocs|k sads|crafft|audit|eat 26|scoff|capd|wisc|vineland|ygtss|ymrs|panss|ucla|cpds|sdq|c ssrs)\b/.test(
       text
@@ -304,6 +311,8 @@ let PLAY = {
   lastFoundId: null,
   seminarMode: false,
   studyPreviewMode: false,
+  focusRemaining: false,
+  cheatSheetOpen: false,
   timerEnabled: false,
   timerSeconds: 180,
   timerHandle: null,
@@ -1305,6 +1314,8 @@ function openBoard(boardId, opts = {}) {
     lastFoundId: null,
     seminarMode: isExam ? false : $("toggle-seminar").checked,
     studyPreviewMode: false,
+    focusRemaining: false,
+    cheatSheetOpen: false,
     timerEnabled: isExam ? false : $("toggle-timer").checked,
     timerSeconds: 180,
     timerHandle: null,
@@ -1322,6 +1333,7 @@ function openBoard(boardId, opts = {}) {
   $("exam-bar").classList.toggle("hidden", !isExam);
   $("play-topbar").classList.toggle("hidden", isExam);
   $("btn-reveal-all").classList.toggle("hidden", isExam);
+  if ($("btn-cheat-sheet")) $("btn-cheat-sheet").classList.toggle("hidden", isExam);
 
   document.body.classList.toggle("seminar-mode", PLAY.seminarMode && !isExam);
   $("seminar-banner").classList.toggle("hidden", !PLAY.seminarMode || isExam);
@@ -1481,7 +1493,28 @@ function renderPlayState() {
   rb.className = `rank-earned rank-${rank.level}`;
 
   syncStudyPreviewUI();
+  renderBoardCheatSheet(board);
   const shortHints = getBoardShortHints(board);
+  const allTargetFinished = targetDoneCount >= targetTotal || PLAY.revealedAll;
+  const activeFocusRemaining = Boolean(PLAY.focusRemaining && !allTargetFinished && !PLAY.studyPreviewMode);
+  const openedHiddenCount = activeFocusRemaining
+    ? board.items.filter((it) => PLAY.foundIds.has(it.id) || PLAY.learnedIds.has(it.id)).length
+    : 0;
+  const focusBtn = $("btn-focus-remaining");
+  if (focusBtn) {
+    focusBtn.classList.toggle("active", Boolean(PLAY.focusRemaining && !allTargetFinished));
+    focusBtn.textContent = PLAY.focusRemaining && !allTargetFinished ? "👁 Tümünü Göster" : "🎯 Kalanlara Odaklan";
+  }
+  const focusBanner = $("focus-remaining-banner");
+  if (focusBanner) {
+    if (openedHiddenCount > 0) {
+      focusBanner.classList.remove("hidden");
+      focusBanner.innerHTML = `<span>🎯 <strong>Kalanlara Odaklan Kipi:</strong> Açılmış <strong>${openedHiddenCount}</strong> madde gizlendi; yalnızca kalan kartları görüyorsunuz.</span><button type="button" class="btn btn-secondary btn-sm" id="btn-exit-focus-remaining">Tüm Kartları Göster</button>`;
+    } else {
+      focusBanner.classList.add("hidden");
+      focusBanner.innerHTML = "";
+    }
+  }
   const container = $("cards-board");
   container.innerHTML = board.items
     .map((it, idx) => {
@@ -1489,6 +1522,7 @@ function renderPlayState() {
       const isLearned = !isFound && PLAY.learnedIds.has(it.id);
       const isMissed = !isFound && !isLearned && PLAY.revealedAll;
       const isOpened = isFound || isLearned || isMissed;
+      if (activeFocusRemaining && isOpened) return "";
       const isStudyPreview = !isOpened && PLAY.studyPreviewMode && !EXAM.active && it.rankOrder <= rankCap;
       const isOptionalRank = !EXAM.active && it.rankOrder > rankCap && !isOpened;
       const hintLevel = !isOpened ? PLAY.hintLevels.get(it.id) || 0 : 0;
@@ -1625,6 +1659,51 @@ function showFinishBanner(board, foundCount, score, rank, rankCap = 5, targetTot
   }
   $("btn-enqueue-missed").classList.toggle("hidden", reviewCandidateIds.length === 0);
   $("btn-finish-anki").classList.toggle("hidden", reviewCandidateIds.length === 0);
+}
+
+function renderBoardCheatSheet(board) {
+  const host = $("board-cheatsheet-card");
+  const btn = $("btn-cheat-sheet");
+  if (!host) return;
+  const open = Boolean(PLAY.cheatSheetOpen && !EXAM.active && board);
+  if (btn) {
+    btn.classList.toggle("active", open);
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  if (!open) {
+    host.classList.add("hidden");
+    host.innerHTML = "";
+    return;
+  }
+  const shortHints = getBoardShortHints(board);
+  const rowsHtml = board.items
+    .map((it, i) => {
+      const sk = shortHints.get(it.id) || "";
+      return `
+        <tr>
+          <td><span class="rank-pill rank-${it.rankOrder}">${esc(it.kademe)}</span></td>
+          <td><strong>#${i + 1} · ${esc(it.yanit)}</strong></td>
+          <td>${sk ? `<code>${esc(sk)}</code>` : "—"}</td>
+          <td class="muted">${esc(truncateText(it.alinti, 115))}</td>
+        </tr>
+      `;
+    })
+    .join("");
+  host.classList.remove("hidden");
+  host.innerHTML = `
+    <div class="cheatsheet-head">
+      <h3>📋 Hızlı Klinik Özet Tablosu — ${esc(board.id.toUpperCase())} (${board.itemCount} Madde)</h3>
+      <button type="button" class="btn btn-primary btn-sm" id="btn-close-cheatsheet">Özeti Kapat &amp; Kendini Sına</button>
+    </div>
+    <div class="cheatsheet-table-wrap">
+      <table class="cheatsheet-table">
+        <thead>
+          <tr><th>Kademe</th><th>Klinik Madde</th><th>Kısa Yazım</th><th>Özet İpucu</th></tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>
+  `;
 }
 
 function setFeedback(text, kind) {
@@ -3030,7 +3109,7 @@ async function init() {
   }
 
   try {
-    const resp = await fetch("data/questions.json?v=6");
+    const resp = await fetch("data/questions.json?v=7");
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     DATA = await resp.json();
   } catch (err) {
@@ -3369,6 +3448,49 @@ function bindEvents() {
       setStudyPreviewMode(false);
       $("recall-input")?.focus();
       toast("🎯 Kartlar gizlendi — şimdi belleğinizden çağırın!");
+    });
+  }
+  if ($("btn-focus-remaining")) {
+    $("btn-focus-remaining").addEventListener("click", () => {
+      PLAY.focusRemaining = !PLAY.focusRemaining;
+      if (PLAY.focusRemaining && PLAY.studyPreviewMode) {
+        PLAY.studyPreviewMode = false;
+      }
+      renderPlayState();
+      $("recall-input")?.focus();
+      toast(
+        PLAY.focusRemaining
+          ? "🎯 Kalanlara Odaklan açık: açılmış kartlar gizlendi."
+          : "Tüm kartlar yeniden gösteriliyor."
+      );
+    });
+  }
+  if ($("focus-remaining-banner")) {
+    $("focus-remaining-banner").addEventListener("click", (e) => {
+      if (e.target.closest("#btn-exit-focus-remaining")) {
+        PLAY.focusRemaining = false;
+        renderPlayState();
+        $("recall-input")?.focus();
+      }
+    });
+  }
+  if ($("btn-cheat-sheet")) {
+    $("btn-cheat-sheet").addEventListener("click", () => {
+      if (EXAM.active) return;
+      PLAY.cheatSheetOpen = !PLAY.cheatSheetOpen;
+      const board = BOARDS_BY_ID.get(PLAY.boardId);
+      renderBoardCheatSheet(board);
+      if (!PLAY.cheatSheetOpen) $("recall-input")?.focus();
+    });
+  }
+  if ($("board-cheatsheet-card")) {
+    $("board-cheatsheet-card").addEventListener("click", (e) => {
+      if (e.target.closest("#btn-close-cheatsheet")) {
+        PLAY.cheatSheetOpen = false;
+        const board = BOARDS_BY_ID.get(PLAY.boardId);
+        renderBoardCheatSheet(board);
+        $("recall-input")?.focus();
+      }
     });
   }
   $("btn-reveal-all").addEventListener("click", () => {

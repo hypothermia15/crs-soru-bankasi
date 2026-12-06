@@ -18,9 +18,9 @@ const dataPath = path.join(__dirname, "..", "data", "questions.json");
 const data = JSON.parse(fs.readFileSync(dataPath, "utf-8"));
 
 console.log(`Loaded ${data.meta.boardCount} boards, ${data.meta.itemCount} items`);
-assert.equal(data.meta.boardCount, 220);
-assert.equal(data.meta.itemCount, 3296);
-assert.equal(data.meta.topics.length, 20);
+assert.equal(data.meta.boardCount, 260);
+assert.equal(data.meta.itemCount, 3776);
+assert.equal(data.meta.topics.length, 24);
 
 // 1. Turkish normalization tests
 assert.equal(normalizeText("İntörn / ŞİDDETLİ ÖĞRENME (Çocuk)"), "intorn siddetli ogrenme cocuk");
@@ -138,6 +138,30 @@ for (const [bid, query] of [
   ["klinik_vaka-7", "düğme pil"],
   ["klinik_vaka-9", "Ebstein anomalisi"],
   ["klinik_vaka-10", "4 hafta"],
+  // v7.0 modules: okul_bep, aile_sistem, psikometri, acil_kriz
+  ["okul_bep-1", "SRAS-R"],
+  ["okul_bep-3", "yüzde 40 sınırı"],
+  ["okul_bep-4", "okuyucu ve kodlayıcı"],
+  ["okul_bep-6", "KiVa"],
+  ["okul_bep-7", "günlük davranış karnesi"],
+  ["okul_bep-10", "BICS ve CALP"],
+  ["aile_sistem-1", "yetkin ebeveynlik"],
+  ["aile_sistem-2", "üçgenleme"],
+  ["aile_sistem-3", "sönme patlaması"],
+  ["aile_sistem-5", "SPACE programı"],
+  ["aile_sistem-7", "çocuk ve ergende 6 ay"],
+  ["aile_sistem-9", "Bükreş projesi"],
+  ["psikometri-2", "Leiter-3"],
+  ["psikometri-3", "Stroop testi"],
+  ["psikometri-4", "K-SADS-PL"],
+  ["psikometri-6", "M-CHAT-R/F"],
+  ["psikometri-8", "CRAFFT"],
+  ["acil_kriz-1", "sözel yatıştırma"],
+  ["acil_kriz-2", "Stanley-Brown"],
+  ["acil_kriz-3", "siproheptadin"],
+  ["acil_kriz-4", "lorazepam sınama testi"],
+  ["acil_kriz-6", "sodyum bikarbonat"],
+  ["acil_kriz-7", "hipofosfatemi"],
 ]) {
   const brd = data.boards.find((b) => b.id === bid);
   assert.ok(brd, `${bid} board must exist`);
@@ -325,8 +349,11 @@ for (const reqId of [
   "btn-exit-study-preview",
   "btn-fav-board",
   "status-seg-fav",
+  "btn-focus-remaining",
+  "btn-cheat-sheet",
+  "board-cheatsheet-card",
 ]) {
   assert.ok(htmlIds.has(reqId), `Missing required HTML id="${reqId}" in index.html`);
 }
 
-console.log(`ALL TESTS PASSED (${data.meta.itemCount}/${data.meta.itemCount} self-match + 20 modules + generous close-match + DOM IDs + SM-2)!`);
+console.log(`ALL TESTS PASSED (${data.meta.itemCount}/${data.meta.itemCount} self-match + 24 modules + generous close-match + DOM IDs + SM-2)!`);

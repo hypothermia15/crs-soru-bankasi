@@ -7,7 +7,7 @@ authors:
     given-names: "Miraç Barış"
     affiliation: "Ondokuz Mayıs Üniversitesi Tıp Fakültesi, Çocuk ve Ergen Ruh Sağlığı ve Hastalıkları Anabilim Dalı"
     orcid: "https://orcid.org/0000-0002-1573-3165"
-version: "6.1.0"
+version: "7.0.0"
 date-released: "2026-12-06"
 repository-code: "https://github.com/hypothermia15/crs-soru-bankasi"
 url: "https://hypothermia15.github.io/crs-soru-bankasi/"
