@@ -206,6 +206,17 @@ for (const [bid, query, expectedSubstr] of [
   ["kl_uyku-1", "kaka kaçırma", "Enkoprezis"],
   ["dep-1", "sinirlilik", "irritabilite"],
   ["dep-1", "zevk alamama", "anhedoni"],
+  // v6.1 Generous close-answer, Damerau-Levenshtein transposition, Turkish stem & conversational tests
+  ["psikoz-8", "klzoapin", "Klozapin"],
+  ["dehb-8", "metilfendat", "Metilfenidat"],
+  ["psikofarma-8", "parasetamol karaciğer hasarı", "Parasetamol"],
+  ["norobiyoloji-7", "bakır halkası gözde", "Kayser-Fleischer"],
+  ["ergen_kimlik-4", "saç yutma midede yumak", "Trikofaji"],
+  ["ergen_kimlik-7", "evde konuşuyor okulda susuyor", "Seçici Konuşmazlık"],
+  ["pediatrik_kl-2", "bacak kaldırma topuk basma", "Hoover"],
+  ["pediatrik_kl-3", "kilo vermek için insülin yapmama", "Diabulimia"],
+  ["klinik_vaka-1", "aralık doğumlu küçük çocuk", "Sınıfın en küçüğü"],
+  ["klinik_vaka-9", "doğum kontrol hapı lamotrijini düşürür", "lamotrijin"],
 ]) {
   const prep = prepareBoardMatcher(data.boards.find((b) => b.id === bid).items);
   const res = matchAnswer(query, prep, new Set());
@@ -301,4 +312,21 @@ assert.equal(getAcademicTitle(0, 500, 0, 18).title, "İntörn");
 assert.equal(getAcademicTitle(450, 500, 17, 18).title, "Profesör");
 assert.deepEqual(getLeechSrsIds({ srs: { a: { lapses: 1 }, b: { lapses: 3 }, c: { lapses: 2 } } }), ["b", "c"]);
 
-console.log(`ALL TESTS PASSED (${data.meta.itemCount}/${data.meta.itemCount} self-match + 20 modules + spoiler-safe hints + batch parser + SM-2)!`);
+// 7. DOM ID & Asset Cache-Buster Integrity
+const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf-8");
+const htmlIds = new Set([...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
+for (const reqId of [
+  "select-match-mode",
+  "toggle-flexible",
+  "recall-input",
+  "recall-feedback",
+  "cards-board",
+  "btn-study-preview",
+  "btn-exit-study-preview",
+  "btn-fav-board",
+  "status-seg-fav",
+]) {
+  assert.ok(htmlIds.has(reqId), `Missing required HTML id="${reqId}" in index.html`);
+}
+
+console.log(`ALL TESTS PASSED (${data.meta.itemCount}/${data.meta.itemCount} self-match + 20 modules + generous close-match + DOM IDs + SM-2)!`);

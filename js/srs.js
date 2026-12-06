@@ -21,6 +21,7 @@ function defaultState() {
     theme: "light",
     fontScale: 1,
     flexibleMatch: true,
+    matchMode: "generous",
     targetRankMax: 5,
     dailyGoal: 20,
     heroCollapsed: false,

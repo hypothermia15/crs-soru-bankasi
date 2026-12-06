@@ -1,4 +1,4 @@
-// Turkish + English clinical active-recall answer matcher (v4.1 — flexible clinical shorthand)
+// Turkish + English clinical active-recall answer matcher (v6.1 — Hoşgörülü Yakın Yanıt & Kök Eşleştirici)
 
 const TURKISH_CHAR_MAP = {
   "İ": "i", "I": "i", "ı": "i",
@@ -14,45 +14,63 @@ const STOPWORDS = new Set([
   "ve", "veya", "ya", "da", "de", "ile", "icin", "en", "az",
   "olan", "olarak", "gore", "daha", "cok", "her", "bu", "su", "o",
   "kadar", "uzeri", "uzerinde", "alti", "altinda", "arasi", "arasinda",
+  "gibi", "ise", "hem", "ama", "fakat", "ancak", "karsi", "ait", "uzere",
   "the", "of", "in", "and", "or", "to", "with", "for", "a", "an", "on", "at", "by", "as",
 ]);
 
-// Structural / non-clinical filler words that should NOT unlock a multi-word card alone
+// Conversational helper words a learner naturally types around an answer ("kalp hızı yavaşlar", "ilaç kesilir")
+const CONVERSATIONAL_FILLERS = new Set([
+  "olmasi", "olmamasi", "olur", "olabilir", "olan", "olma", "yapar", "yapmasi", "yapmamasi",
+  "gorulur", "gorulmesi", "verilir", "verilmesi", "verilmemesi", "kullanilir", "kullanilmasi",
+  "bakar", "bakilir", "bakilmasi", "istenir", "istenmesi", "kesilir", "kesilmesi",
+  "artis", "artisi", "artmasi", "artirir", "azalma", "azalmasi", "azalir", "azaltir", "dusmesi", "duser", "dusurur",
+  "yukselmesi", "yukselir", "yukseltir", "bozulmasi", "bozulur", "bozar", "kaybi", "kaybolmasi",
+  "nedeniyle", "sonucu", "bagli", "kaynakli", "sirasinda", "sonrasinda", "oncesinde",
+  "var", "vardir", "yok", "yoktur", "yoklugu", "varligi", "gerekir", "gerektirir", "sart", "sarttir",
+]);
+
+// Structural / non-clinical filler words that MUST NEVER unlock a multi-word card alone
 const STRUCTURAL_WORDS = new Set([
   "bozukluk", "bozuklugu", "bozukluklari", "bozuklugunda",
   "sendrom", "sendromu", "sendromunda",
   "belirti", "belirtisi", "belirtileri", "belirtiler",
   "tani", "tanisi", "tanisal", "olcut", "olcutu", "olcutleri",
   "tedavi", "tedavisi", "tedavide", "ilac", "ilaci", "ilaclar", "terapi", "terapisi",
-  "test", "testi", "olcek", "olcegi", "batarya", "bataryasi", "degerlendirme",
+  "test", "testi", "olcek", "olcegi", "batarya", "bataryasi", "degerlendirme", "degerlendirmesi",
   "cocuk", "cocuklar", "cocuklarda", "cocukluk", "ergen", "ergenler", "ergenlerde", "ergenlik",
-  "bebek", "yetiskin", "birey", "hasta", "hastalarda",
+  "bebek", "bebeklik", "yetiskin", "eriskin", "birey", "hasta", "hastalik", "hastaligi", "hastalarda",
   "artis", "artisi", "artmis", "azalma", "azalmasi", "azalmis",
-  "yetersizlik", "eksiklik", "eksikligi", "gucluk", "guclugu", "sorun", "sorunu",
+  "yetersizlik", "yetersizligi", "eksiklik", "eksikligi", "gucluk", "guclugu", "sorun", "sorunu",
   "risk", "riski", "etken", "etkeni", "faktor", "faktoru", "neden", "nedeni",
   "donem", "donemi", "epizod", "epizodu", "ozellik", "ozellikler", "ozellikleri",
-  "belirleyici", "belirleyicisi", "durum", "durumu", "yan", "etki", "etkisi",
-  "izlem", "izlemi", "takip", "kontrol", "tarama", "inceleme", "analiz",
-  "psikiyatrik", "klinik", "tibbi", "tip", "tur", "turu", "sekil", "sekli",
-  "sure", "suresi", "baslangic", "baslangicli", "yonetim", "yonetimi", "mudahale",
-  "yaklasim", "ilke", "ilkesi", "bulgu", "bulgusu", "kume", "kumesi",
+  "belirleyici", "belirleyicisi", "durum", "durumu", "yan", "etki", "etkisi", "etkileri",
+  "izlem", "izlemi", "takip", "kontrol", "tarama", "taramasi", "inceleme", "analiz",
+  "psikiyatrik", "psikiyatri", "klinik", "tibbi", "tip", "tur", "turu", "sekil", "sekli",
+  "sure", "suresi", "baslangic", "baslangicli", "yonetim", "yonetimi", "mudahale", "mudahalesi",
+  "yaklasim", "yaklasimi", "ilke", "ilkesi", "kural", "kurali", "bulgu", "bulgusu", "kume", "kumesi",
   "varligi", "yoklugu", "once", "oncesi", "sonra", "sonrasi", "fazla", "uzun", "kisa",
   "yuksek", "dusuk", "agir", "hafif", "orta", "temel", "birinci", "ikinci", "basamak",
+  "kucuk", "buyuk", "yeni", "eski", "genel", "ozel", "sik", "nadir",
   "calisma", "calismasi", "calismalar", "arastirma", "arastirmasi", "deneme", "denemesi",
   "model", "modeli", "modelleri", "program", "programi", "egitim", "egitimi", "kuram", "kurami",
   "hipotez", "hipotezi", "etkili", "etkin", "etkinlik", "etkinligi", "ustun", "ustunlugu",
   "onay", "onayli", "standart", "altin", "secenek", "secenegi", "kullanimi", "kullanim",
   "muayene", "muayenesi", "olcum", "olcumu", "tetkik", "tetkiki", "yontem", "yontemi",
   "surec", "sureci", "derece", "derecesi", "duzey", "duzeyi", "oran", "orani", "kayip", "kaybi",
+  "onerilir", "onerilmez",
   "disorder", "syndrome", "symptom", "symptoms", "treatment", "therapy", "scale",
   "score", "child", "children", "adolescent", "pediatric", "clinical", "criteria",
 ]);
 
-// Curated 3-letter Turkish clinical roots allowed to match their inflected forms (e.g. yas -> yasindan)
+// Curated 3-letter Turkish clinical roots & acronyms allowed to match inflections / standalone
 const SHORT_TURKISH_ROOTS = new Set([
-  "yas", "gun", "tik", "dil", "goz", "kan", "kas", "ses", "doz", "gen", "kod", "cyp", "tsh", "ekg", "eeg", "mrg", "ekt", "bdt", "dbt", "fbt", "okb", "osb", "yab", "nms", "dup", "cos", "chr", "lai", "vki", "bmi", "odd", "ocd", "asd", "gad", "sld", "cbt", "ect", "rem",
-  "nac", "cim", "bep", "ram", "tck", "tmk", "pdi", "cdi", "nnt", "nnh", "ppv", "npv", "wmi", "psi", "vci", "aai", "abc", "cpp", "ipt", "pmt", "mbc",
-  "dmn", "cen", "acc", "ofc", "ltp", "ltd", "pnn", "prs", "cnv", "cma", "wes", "otc", "pku", "jme", "tle", "rls", "bdd", "hrt", "pgd", "ied", "igd", "dcd", "rad", "cfi", "piy", "pfa",
+  "yas", "gun", "tik", "dil", "goz", "kan", "kas", "ses", "doz", "gen", "kod", "sac", "boy", "kiz", "kuc",
+  "cyp", "tsh", "ekg", "eeg", "mrg", "ekt", "bdt", "dbt", "fbt", "okb", "osb", "yab", "nms", "dup",
+  "cos", "chr", "lai", "vki", "bmi", "odd", "ocd", "asd", "gad", "sld", "cbt", "ect", "rem",
+  "nac", "cim", "bep", "ram", "tck", "tmk", "pdi", "cdi", "nnt", "nnh", "ppv", "npv", "wmi", "psi",
+  "vci", "aai", "abc", "cpp", "ipt", "pmt", "mbc", "dmn", "cen", "acc", "ofc", "ltp", "ltd", "pnn",
+  "prs", "cnv", "cma", "wes", "otc", "pku", "jme", "tle", "rls", "bdd", "hrt", "pgd", "ied", "igd",
+  "dcd", "rad", "cfi", "piy", "pfa", "bos", "dka", "anc", "mns", "oks", "sle", "peg", "pth", "crp",
 ]);
 
 const UNIT_WORDS = new Set([
@@ -64,64 +82,37 @@ const UNIT_WORDS = new Set([
 ]);
 
 const NUMBER_WORD_MAP = {
-  sifir: "0",
-  bir: "1",
-  tek: "1",
-  iki: "2",
-  uc: "3",
-  dort: "4",
-  bes: "5",
-  alti: "6",
-  yedi: "7",
-  sekiz: "8",
-  dokuz: "9",
-  on: "10",
-  onbir: "11",
-  oniki: "12",
-  onuc: "13",
-  ondort: "14",
-  onbes: "15",
-  onalti: "16",
-  onyedi: "17",
-  onsekiz: "18",
-  yirmi: "20",
-  otuz: "30",
-  one: "1",
-  two: "2",
-  three: "3",
-  four: "4",
-  five: "5",
-  six: "6",
-  seven: "7",
-  eight: "8",
-  nine: "9",
-  ten: "10",
-  twelve: "12",
-  eighteen: "18",
+  sifir: "0", bir: "1", tek: "1", iki: "2", uc: "3", dort: "4", bes: "5",
+  alti: "6", yedi: "7", sekiz: "8", dokuz: "9", on: "10",
+  onbir: "11", oniki: "12", onuc: "13", ondort: "14", onbes: "15",
+  onalti: "16", onyedi: "17", onsekiz: "18", yirmi: "20", otuz: "30",
+  kirk: "40", elli: "50", altmis: "60", yetmis: "70", seksen: "80", doksan: "90", yuz: "100",
+  one: "1", two: "2", three: "3", four: "4", five: "5",
+  six: "6", seven: "7", eight: "8", nine: "9", ten: "10", twelve: "12", eighteen: "18",
 };
 
-// Bidirectional clinical Turkish/English synonym groups
+// Bidirectional clinical & student-colloquial Turkish/English synonym groups
 const CLINICAL_SYNONYM_GROUPS = [
-  ["kaygi", "anksiyete", "endise", "anxiety"],
-  ["depresif", "cokkun", "depresyon", "depression"],
-  ["irritabl", "irritabilite", "sinirlilik", "huzursuzluk", "ofke", "ofkeli", "irritable", "irritability"],
+  ["kaygi", "anksiyete", "endise", "korku", "anxiety"],
+  ["depresif", "cokkun", "cokkunluk", "depresyon", "mutsuzluk", "huzun", "depression"],
+  ["irritabl", "irritabilite", "sinirlilik", "sinirli", "huzursuzluk", "hircinlik", "hircin", "ofke", "ofkeli", "irritable", "irritability"],
   ["psikoz", "psikotik", "psychosis", "psychotic"],
   ["sanri", "sanrilar", "sanrili", "hezeyan", "hezeyanlar", "deluzyon", "delusion", "delusions"],
   ["varsani", "varsanilar", "halusinasyon", "halusinasyonlar", "hallucination", "hallucinations"],
   ["obsesyon", "obsesyonlar", "takinti", "takintilar", "obsession", "obsessions"],
-  ["kompulsiyon", "kompulsiyonlar", "zorlanti", "zorlantilar", "compulsion", "compulsions"],
-  ["insomni", "insomnia", "uykusuzluk"],
-  ["hipersomni", "hypersomnia"],
-  ["anhedoni", "anhedonia", "zevk"],
-  ["hiperaktivite", "hareketlilik", "hyperactivity"],
-  ["durtusellik", "impulsivite", "impulsivity"],
-  ["dikkatsizlik", "inattention"],
+  ["kompulsiyon", "kompulsiyonlar", "zorlanti", "zorlantilar", "rituel", "ritueller", "compulsion", "compulsions"],
+  ["insomni", "insomnia", "uykusuzluk", "uyuyamama"],
+  ["hipersomni", "hypersomnia", "uyuklama", "somnolans", "letarji"],
+  ["anhedoni", "anhedonia", "zevk", "keyif", "ilgisizlik"],
+  ["hiperaktivite", "hareketlilik", "asiri", "hyperactivity"],
+  ["durtusellik", "durtusel", "impulsivite", "impulsif", "impulsivity"],
+  ["dikkatsizlik", "dalgınlık", "dalginlik", "odaklanma", "konsantrasyon", "inattention"],
   ["bdt", "cbt"],
   ["dbt", "ddt", "diyalektik"],
   ["fbt", "maudsley"],
   ["ssri", "ssgi"],
   ["dehb", "adhd"],
-  ["osb", "asd", "otizm", "autism"],
+  ["osb", "asd", "otizm", "otistik", "autism"],
   ["okb", "ocd"],
   ["tssb", "ptsd"],
   ["yab", "gad"],
@@ -131,9 +122,10 @@ const CLINICAL_SYNONYM_GROUPS = [
   ["zy", "id"],
   ["ekt", "ect", "elektrokonvulsif"],
   ["vki", "bmi"],
-  ["duygudurum", "mood", "mizac"],
+  ["duygudurum", "mood", "mizac", "duygulanım", "duygulanim"],
   ["intihar", "suisid", "suisidal", "ozkiyim", "suicide", "suicidal"],
-  ["esrar", "kannabis", "cannabis", "marihuana"],
+  ["nssi", "iaokzv"],
+  ["esrar", "kannabis", "cannabis", "marihuana", "thc"],
   ["tutun", "nikotin", "sigara", "nicotine"],
   ["alkol", "alcohol"],
   ["grandiyoz", "grandiyozite", "buyukluk", "grandiosity"],
@@ -141,27 +133,44 @@ const CLINICAL_SYNONYM_GROUPS = [
   ["katatoni", "katatonik", "catatonia", "catatonic"],
   ["stereotipi", "stereotipik", "tekrarlayici", "stereotyped"],
   ["ekolali", "echolalia"],
-  ["enurezis", "enuresis"],
-  ["enkoprezis", "encopresis"],
-  ["disleksi", "dyslexia"],
-  ["diskalkuli", "dyscalculia"],
-  ["disgrafi", "dysgraphia"],
+  ["enurezis", "enuresis", "islatma"],
+  ["enkoprezis", "encopresis", "kacirma"],
+  ["disleksi", "dyslexia", "okuma"],
+  ["diskalkuli", "dyscalculia", "matematik"],
+  ["disgrafi", "dysgraphia", "yazma"],
+  ["dispraksi", "dcd", "sakarlik"],
   ["anoreksiya", "anorexia"],
   ["bulimia", "bulimiya"],
-  ["kabus", "nightmare", "nightmares"],
+  ["kabus", "karabasan", "nightmare", "nightmares"],
   ["uyurgezerlik", "somnambulizm", "sleepwalking"],
-  ["deliryum", "delirium"],
-  ["travma", "travmatik", "trauma"],
+  ["deliryum", "delirium", "konfuzyon"],
+  ["travma", "travmatik", "orselenme", "trauma"],
   ["baglanma", "attachment"],
   ["stigma", "damgalanma", "damgalama"],
   ["relaps", "yineleme", "nuks", "relapse"],
-  ["komorbidite", "komorbid", "comorbidity"],
+  ["komorbidite", "komorbid", "estani", "comorbidity"],
   ["prevalans", "yayginlik", "prevalence"],
-  ["genetik", "kalitim", "kalitsal", "heritabilite", "genetic", "heritability"],
-  ["konusma", "konuskanlik", "speech", "talkative"],
-  ["distoni", "distonik", "dystonia"],
+  ["genetik", "kalitim", "kalitsal", "kalitilabilirlik", "heritabilite", "genetic", "heritability"],
+  ["konusma", "konuskanlik", "konusamama", "konusmama", "mutizm", "suskunluk", "speech", "talkative"],
+  ["distoni", "distonik", "kasılma", "kasilma", "spazm", "dystonia"],
   ["akatizi", "akathisia"],
   ["uyarici", "stimulan", "stimulant", "stimulants"],
+  ["tremor", "titreme"],
+  ["bradikardi", "nabiz"],
+  ["tasikardi", "carpinti"],
+  ["hipertermi", "ates"],
+  ["hipotermi", "usume"],
+  ["amenore", "adet", "regl", "menstruasyon"],
+  ["galaktore", "prolaktin", "hiperprolaktinemi"],
+  ["agranulositoz", "notropeni", "notrofil", "anc", "mns"],
+  ["amnezi", "unutkanlik", "hafiza", "bellek"],
+  ["ebeveyn", "anne", "baba", "bakimveren"],
+  ["gebelik", "hamilelik", "fetal", "teratojen", "teratojenisite"],
+  ["emzirme", "laktasyon"],
+  ["hepatotoksisite", "karaciger"],
+  ["nefrotoksisite", "bobrek"],
+  ["zorbalik", "bullying"],
+  ["zehirlenme", "zehirlenmesi", "intoksikasyon", "toksisite", "asiri"],
 ];
 
 const SYNONYM_GROUP_BY_TOKEN = new Map();
@@ -190,6 +199,57 @@ export function compactText(str) {
   return normalizeText(str).replace(/\s+/g, "");
 }
 
+function collapseRepeats(str) {
+  return str.replace(/(.)\1+/g, "$1");
+}
+
+// Lightweight Turkish agglutinative & verb-negation stemmer for forgiving clinical matching
+const TR_SUFFIXES = [
+  "amamasi", "ememesi", "amamalar", "ememeler", "amama", "ememe",
+  "mamasi", "memesi", "mama", "meme",
+  "abilmesi", "ebilmesi", "abilme", "ebilme", "abilir", "ebilir",
+  "sizligi", "suzlugu", "sizlik", "suzluk",
+  "liklari", "lukleri", "liklar", "lukler",
+  "malari", "meleri", "masi", "mesi", "mak", "mek",
+  "lari", "leri", "lar", "ler",
+  "ligi", "lugu", "lik", "luk",
+  "ndan", "nden", "dan", "den", "tan", "ten",
+  "nin", "nun", "nda", "nde", "ina", "ine", "ini", "unu",
+  "dir", "tir", "dur", "tur",
+  "iyor", "masi", "mesi", "mis", "mus",
+  "siz", "suz", "sal", "sel",
+  "ya", "ye", "yi", "yu", "da", "de", "ta", "te", "in", "un", "si", "su", "ci", "cu", "li", "lu", "ma", "me", "i", "u", "a", "e",
+];
+
+const CONSONANT_UNSOFTEN = { b: "p", c: "c", d: "t", g: "k" };
+const STEM_CACHE = new Map();
+
+export function stemTurkish(tok) {
+  if (!tok || tok.length <= 4 || /^\d+$/.test(tok)) return tok;
+  const cached = STEM_CACHE.get(tok);
+  if (cached !== undefined) return cached;
+  let s = tok;
+  for (let pass = 0; pass < 2; pass++) {
+    let changed = false;
+    for (const suf of TR_SUFFIXES) {
+      if (s.length - suf.length >= 4 && s.endsWith(suf)) {
+        s = s.slice(0, -suf.length);
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) break;
+  }
+  const last = s[s.length - 1];
+  if (CONSONANT_UNSOFTEN[last] && s.length >= 4) {
+    if (last === "b" || last === "g") {
+      s = s.slice(0, -1) + CONSONANT_UNSOFTEN[last];
+    }
+  }
+  STEM_CACHE.set(tok, s);
+  return s;
+}
+
 function tokenize(normStr) {
   if (!normStr) return [];
   const raw = normStr.split(" ").filter((t) => t.length > 0);
@@ -197,7 +257,6 @@ function tokenize(normStr) {
   for (let i = 0; i < raw.length; i++) {
     const cur = raw[i];
     const next = raw[i + 1];
-    // Combine compound Turkish numbers like "on iki" -> "12", "on sekiz" -> "18"
     if (cur === "on" && next && NUMBER_WORD_MAP[next] && Number(NUMBER_WORD_MAP[next]) < 10) {
       merged.push(String(10 + Number(NUMBER_WORD_MAP[next])));
       i++;
@@ -210,7 +269,6 @@ function tokenize(normStr) {
     }
     const mapped = NUMBER_WORD_MAP[cur] ?? cur;
     if (mapped === "1" && cur === "bir" && next && !UNIT_WORDS.has(next)) {
-      // Skip Turkish indefinite article "bir" unless paired with a unit ("bir hafta", "bir saat", "bir ortam")
       continue;
     }
     if (!STOPWORDS.has(mapped)) {
@@ -220,6 +278,11 @@ function tokenize(normStr) {
   return merged;
 }
 
+// Zero-allocation Damerau-Levenshtein (Optimal String Alignment): adjacent transposition ("klzoapin") = 1 edit!
+let DL_BUF0 = new Int16Array(128);
+let DL_BUF1 = new Int16Array(128);
+let DL_BUF2 = new Int16Array(128);
+
 export function levenshtein(a, b) {
   if (a === b) return 0;
   const m = a.length;
@@ -228,30 +291,49 @@ export function levenshtein(a, b) {
   if (n === 0) return m;
   if (Math.abs(m - n) > 4) return Math.abs(m - n);
 
-  const prev = new Array(n + 1);
-  const curr = new Array(n + 1);
+  if (n + 1 > DL_BUF0.length) {
+    const sz = n + 32;
+    DL_BUF0 = new Int16Array(sz);
+    DL_BUF1 = new Int16Array(sz);
+    DL_BUF2 = new Int16Array(sz);
+  }
+
+  let prev2 = DL_BUF0;
+  let prev = DL_BUF1;
+  let curr = DL_BUF2;
   for (let j = 0; j <= n; j++) prev[j] = j;
 
   for (let i = 1; i <= m; i++) {
     curr[0] = i;
     const ca = a.charCodeAt(i - 1);
+    const caPrev = i > 1 ? a.charCodeAt(i - 2) : -1;
     for (let j = 1; j <= n; j++) {
-      const cost = ca === b.charCodeAt(j - 1) ? 0 : 1;
-      curr[j] = Math.min(
-        prev[j] + 1,
-        curr[j - 1] + 1,
-        prev[j - 1] + cost
-      );
+      const cb = b.charCodeAt(j - 1);
+      const cost = ca === cb ? 0 : 1;
+      let val = prev[j] + 1;
+      const ins = curr[j - 1] + 1;
+      if (ins < val) val = ins;
+      const sub = prev[j - 1] + cost;
+      if (sub < val) val = sub;
+      if (i > 1 && j > 1 && ca === b.charCodeAt(j - 2) && caPrev === cb) {
+        const tr = prev2[j - 2] + 1;
+        if (tr < val) val = tr;
+      }
+      curr[j] = val;
     }
-    for (let j = 0; j <= n; j++) prev[j] = curr[j];
+    const tmp = prev2;
+    prev2 = prev;
+    prev = curr;
+    curr = tmp;
   }
   return prev[n];
 }
 
 function sameSynonymGroup(a, b) {
-  const ga = SYNONYM_GROUP_BY_TOKEN.get(a);
+  const ga = SYNONYM_GROUP_BY_TOKEN.get(a) ?? SYNONYM_GROUP_BY_TOKEN.get(stemTurkish(a));
   if (ga === undefined) return false;
-  return ga === SYNONYM_GROUP_BY_TOKEN.get(b);
+  const gb = SYNONYM_GROUP_BY_TOKEN.get(b) ?? SYNONYM_GROUP_BY_TOKEN.get(stemTurkish(b));
+  return ga === gb;
 }
 
 const UNIT_STEM_GROUPS = [
@@ -267,13 +349,26 @@ UNIT_STEM_GROUPS.forEach((grp, idx) => {
   for (const w of grp) UNIT_GROUP_BY_TOKEN.set(w, idx);
 });
 
+const SHARED_MED_PREFIXES = [
+  "psiko", "noro", "hiper", "hipo", "anti", "oto", "kardiyo", "ensefalo", "farmako", "immuno", "sosyo", "biyo",
+];
+
+function onlySharesMedicalPrefix(a, b, commonLen) {
+  for (const p of SHARED_MED_PREFIXES) {
+    if (a.startsWith(p) && b.startsWith(p) && commonLen <= p.length + 1) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function sameUnitStem(a, b) {
   const ga = UNIT_GROUP_BY_TOKEN.get(a);
   if (ga === undefined) return false;
   return ga === UNIT_GROUP_BY_TOKEN.get(b);
 }
 
-function tokenSimilar(uTok, cTok, flexible = true) {
+function tokenSimilar(uTok, cTok, flexible = true, generous = false) {
   if (uTok === cTok) return 1.0;
   if (sameUnitStem(uTok, cTok)) return 0.96;
   if (sameSynonymGroup(uTok, cTok)) return 0.95;
@@ -285,10 +380,27 @@ function tokenSimilar(uTok, cTok, flexible = true) {
   const minLen = Math.min(uTok.length, cTok.length);
   const maxLen = Math.max(uTok.length, cTok.length);
 
-  // Curated 3-letter Turkish clinical roots with inflections ("yas" <-> "yasindan", "gun" <-> "gunluk")
+  // Collapsed repeat check ("yaklsssa" == "yaklasa", "klozzapin" == "klozapin")
+  if (flexible && minLen >= 4 && collapseRepeats(uTok) === collapseRepeats(cTok)) {
+    return 0.94;
+  }
+
+  // Curated 3-letter Turkish clinical roots with inflections ("yas" <-> "yasindan", "goz" <-> "gozde")
   if (flexible && minLen === 3) {
     if (SHORT_TURKISH_ROOTS.has(uTok) && cTok.startsWith(uTok)) return 0.92;
     if (SHORT_TURKISH_ROOTS.has(cTok) && uTok.startsWith(cTok)) return 0.92;
+  }
+
+  // Turkish stem equality ("konusmama" <-> "konusamamasi", "zehirlenme" <-> "zehirlenmesi", "kalp" <-> "kalbi")
+  if (flexible && minLen >= 4) {
+    const su = stemTurkish(uTok);
+    const sc = stemTurkish(cTok);
+    if (su.length >= 4 && su === sc) {
+      return 0.92;
+    }
+    if (generous && su.length >= 4 && sc.length >= 4 && (su.startsWith(sc) || sc.startsWith(su))) {
+      return 0.89;
+    }
   }
 
   // Flexible clinical prefix & Turkish agglutinative suffix matching
@@ -296,33 +408,54 @@ function tokenSimilar(uTok, cTok, flexible = true) {
     if (cTok.startsWith(uTok)) {
       if (uTok.length >= 6) return 0.93;
       if (uTok.length === 5) return 0.91;
-      if (uTok.length === 4 && maxLen <= 11) return 0.88;
+      if (uTok.length === 4 && (generous ? maxLen <= 15 : maxLen <= 12)) return 0.88;
     }
     if (uTok.startsWith(cTok)) {
-      if (cTok.length >= 4 && maxLen <= 12) return 0.92;
+      if (cTok.length >= 4 && maxLen <= 14) return 0.92;
       if (cTok.length >= 5) return 0.92;
     }
   } else if (minLen >= 5 && (cTok.startsWith(uTok) || uTok.startsWith(cTok))) {
     if (minLen / maxLen >= 0.62) return 0.94;
   }
 
-  // Common stem overlap for Turkish endings / derivational forms
-  const stemFloor = flexible ? 5 : 6;
+  // Common stem overlap for Turkish endings / derivational forms (excluding generic medical prefixes like psiko-/hiper-/hipo-)
+  const stemFloor = generous ? 4 : flexible ? 5 : 6;
   if (minLen >= stemFloor) {
     let common = 0;
     while (common < minLen && uTok[common] === cTok[common]) common++;
-    if (common >= stemFloor && common / maxLen >= (flexible ? 0.58 : 0.65)) {
-      return 0.89;
+    const ratioFloor = generous ? 0.54 : flexible ? 0.58 : 0.65;
+    if (common >= stemFloor && common / maxLen >= ratioFloor && !onlySharesMedicalPrefix(uTok, cTok, common)) {
+      return common >= 5 ? 0.89 : 0.85;
     }
   }
 
-  // Small typo tolerance
+  // Damerau-Levenshtein typo tolerance (transpositions, missing/extra letters)
   if (minLen >= (flexible ? 4 : 5)) {
     const dist = levenshtein(uTok, cTok);
-    const maxAllowed = minLen >= 8 ? 2 : 1;
+    const maxAllowed = generous
+      ? minLen >= 9
+        ? 3
+        : minLen >= 6
+        ? 2
+        : 1
+      : minLen >= 8
+      ? 2
+      : 1;
     if (dist <= maxAllowed) {
-      if (minLen === 4 && dist === 1 && uTok[0] !== cTok[0]) return 0;
-      return 0.9 - dist * 0.05;
+      if (minLen === 4 && dist === 1 && uTok[0] !== cTok[0] && uTok[1] !== cTok[0]) return 0;
+      return Math.max(0.79, 0.92 - dist * 0.05);
+    }
+    // Also check typo distance on Turkish stems ("metilfendatlar" <-> "metilfenidat")
+    if (generous && minLen >= 5) {
+      const su = stemTurkish(uTok);
+      const sc = stemTurkish(cTok);
+      const sMin = Math.min(su.length, sc.length);
+      if (sMin >= 5) {
+        const sDist = levenshtein(su, sc);
+        if (sDist <= (sMin >= 8 ? 2 : 1)) {
+          return 0.84;
+        }
+      }
     }
   }
   return 0;
@@ -331,6 +464,7 @@ function tokenSimilar(uTok, cTok, flexible = true) {
 const QUOTE_STOPWORDS = new Set([
   ...STOPWORDS,
   ...STRUCTURAL_WORDS,
+  ...CONVERSATIONAL_FILLERS,
   "have", "been", "were", "was", "are", "is", "has", "had", "that", "this", "with", "from", "into",
   "more", "than", "most", "some", "both", "each", "such", "only", "also", "very", "high", "higher",
   "low", "lower", "significant", "significantly", "group", "groups", "study", "studies", "trial",
@@ -344,7 +478,7 @@ const QUOTE_STOPWORDS = new Set([
   "duzenli", "belirgin", "siklikla", "genellikle", "ozellikle", "oraninda", "orani", "oranlari",
   "duzeyi", "duzeyde", "siddeti", "siddetli", "kullanimi", "kullanan", "baslamadan", "degerlendiren",
   "standart", "arastirmalarda", "calismalarda", "kilavuzlarda", "onerilir", "gostermistir",
-  "bulunmustur", "izlenir", "gerektirir", "azaltir", "artirir", "olمای", "olmamasi", "olmaksizin",
+  "bulunmustur", "izlenir", "gerektirir", "azaltir", "artirir", "olmaksizin",
 ]);
 
 function addDurationEquivalents(rawSet, text) {
@@ -355,8 +489,12 @@ function addDurationEquivalents(rawSet, text) {
   if (/\b14 gun\b/.test(toks)) rawSet.add("2 hafta");
   if (/\b2 hafta\b/.test(toks)) rawSet.add("14 gun");
   if (/\b4 hafta\b/.test(toks)) rawSet.add("1 ay");
+  if (/\b1 ay\b/.test(toks)) rawSet.add("4 hafta");
+  if (/\b6 ay\b/.test(toks)) rawSet.add("yarim yil");
   if (/\b12 ay\b/.test(toks)) rawSet.add("1 yil");
   if (/\b1 yil\b/.test(toks)) rawSet.add("12 ay");
+  if (/\b24 ay\b/.test(toks)) rawSet.add("2 yas");
+  if (/\b36 ay\b/.test(toks)) rawSet.add("3 yas");
   if (/\buyku teroru\b/.test(toks)) {
     rawSet.add("gece teroru");
     rawSet.add("pavor nocturnus");
@@ -365,7 +503,11 @@ function addDurationEquivalents(rawSet, text) {
   if (/\btrikotillomani\b/.test(toks)) rawSet.add("sac yolma");
   if (/\bekskoriyasyon\b/.test(toks)) rawSet.add("deri yolma");
   if (/\bruminasyon\b/.test(toks)) rawSet.add("gevis getirme");
-  if (/\benurezis\b/.test(toks)) rawSet.add("gece isemesi");
+  if (/\benurezis\b/.test(toks)) {
+    rawSet.add("gece isemesi");
+    rawSet.add("alt islatma");
+  }
+  if (/\benkoprezis\b/.test(toks)) rawSet.add("kaka kacirma");
   if (/\byabanci durum\b/.test(toks)) rawSet.add("yabanci ortam");
   if (/\byabanci ortam\b/.test(toks)) rawSet.add("yabanci durum");
   if (/\bbakima veren odakli yapay\b/.test(toks) || /\bfdia\b/.test(toks)) rawSet.add("munchausen");
@@ -374,6 +516,9 @@ function addDurationEquivalents(rawSet, text) {
   if (/\bsinirda kisilik\b/.test(toks) || /\bkbkb\b/.test(toks)) rawSet.add("borderline");
   if (/\bsecici konusmazlik\b/.test(toks)) rawSet.add("selektif mutizm");
   if (/\bgelisimsel koordinasyon\b/.test(toks)) rawSet.add("dispraksi");
+  if (/\bbeden algisi\b/.test(toks) || /\bbeden dismorfik\b/.test(toks)) rawSet.add("bdd");
+  if (/\boral kontraseptif\b/.test(toks) || /\bkontrasepsiyon\b/.test(toks)) rawSet.add("dogum kontrol hapi");
+  if (/\bdogum kontrol\b/.test(toks)) rawSet.add("oral kontraseptif");
 }
 
 export function extractCandidates(item) {
@@ -383,6 +528,15 @@ export function extractCandidates(item) {
     if (!t) return;
     rawSet.add(t);
     addDurationEquivalents(rawSet, t);
+
+    // Extract head before ':' or '—' so long clinical cards have crisp head anchors
+    if (/[:—–]/.test(t)) {
+      const head = t.split(/[:—–]/)[0].trim();
+      if (head.length >= 2) {
+        rawSet.add(head);
+        addDurationEquivalents(rawSet, head);
+      }
+    }
 
     // Extract parenthetical content & outer text separately
     const parens = [...t.matchAll(/\(([^)]+)\)/g)].map((m) => m[1].trim());
@@ -396,7 +550,6 @@ export function extractCandidates(item) {
         }
       }
     }
-    // Split slash / comma short sub-items
     if (t.includes("/")) {
       for (const part of t.split("/")) {
         const pt = part.trim();
@@ -405,11 +558,10 @@ export function extractCandidates(item) {
         }
       }
     }
-    // Split "veya" alternatives on short clinical lists ("insomni veya hipersomni")
-    if (/\bveya\b/i.test(t) && t.split(/\s+/).length <= 7) {
+    if (/\bveya\b/i.test(t) && t.split(/\s+/).length <= 8) {
       for (const part of t.split(/\bveya\b/i)) {
         const pt = part.trim();
-        if (pt.length >= 4 && pt.split(/\s+/).length <= 4) {
+        if (pt.length >= 3 && pt.split(/\s+/).length <= 4) {
           rawSet.add(pt);
         }
       }
@@ -437,9 +589,10 @@ export function extractCandidates(item) {
 }
 
 function tokenConceptKey(tok) {
-  const g = SYNONYM_GROUP_BY_TOKEN.get(tok);
+  const g = SYNONYM_GROUP_BY_TOKEN.get(tok) ?? SYNONYM_GROUP_BY_TOKEN.get(stemTurkish(tok));
   if (g !== undefined) return `syn:${g}`;
-  return tok.length >= 5 ? tok.slice(0, 5) : tok;
+  const st = stemTurkish(tok);
+  return st.length >= 5 ? st.slice(0, 5) : st;
 }
 
 export function prepareBoardMatcher(boardItems) {
@@ -454,7 +607,10 @@ export function prepareBoardMatcher(boardItems) {
       }
     }
     const rawQuoteTokens = tokenize(normalizeText(item.alinti || "")).filter(
-      (t) => t.length >= 5 && !/^\d+$/.test(t) && !QUOTE_STOPWORDS.has(t)
+      (t) =>
+        !/^\d+$/.test(t) &&
+        !QUOTE_STOPWORDS.has(t) &&
+        (t.length >= 4 || SHORT_TURKISH_ROOTS.has(t))
     );
     return {
       item,
@@ -468,21 +624,19 @@ export function prepareBoardMatcher(boardItems) {
     };
   });
 
-  // Compute document frequency of each token concept within this board
   const boardTokenFreq = new Map();
   for (const e of entries) {
     for (const k of e.conceptKeys) {
       boardTokenFreq.set(k, (boardTokenFreq.get(k) || 0) + 1);
     }
   }
-  // Exclude tokens from quoteTokens if they belong to ANOTHER card's primary yanit/aliases on this board
   for (const e of entries) {
     e.boardTokenFreq = boardTokenFreq;
     e.quoteTokens = e.rawQuoteTokens.filter((qt) => {
       for (const other of entries) {
         if (other === e) continue;
         for (const pt of other.primaryTokens) {
-          if (tokenSimilar(qt, pt, false) >= 0.88) return false;
+          if (tokenSimilar(qt, pt, false, false) >= 0.88) return false;
         }
       }
       return true;
@@ -514,7 +668,7 @@ function countSingleTokenBoardHits(ut, preparedItems) {
     for (const cand of entry.candidates) {
       for (const ct of cand.tokens) {
         if (STRUCTURAL_WORDS.has(ct)) continue;
-        if (tokenSimilar(ut, ct, true) >= 0.85) {
+        if (tokenSimilar(ut, ct, true, false) >= 0.89) {
           entryHit = true;
           break;
         }
@@ -526,22 +680,34 @@ function countSingleTokenBoardHits(ut, preparedItems) {
   return hits;
 }
 
-function scoreAgainstCandidate(uNorm, uCompact, uTokens, cand, entry, flexible, singleTokHits = 1) {
+function scoreAgainstCandidate(uNorm, uCompact, uTokens, cand, entry, flexible, generous, singleTokHits = 1) {
   if (!uNorm || !cand.norm) return 0;
 
-  // 1. Exact normalized or compact match (handles "BP-I" == "bpi", "BD-NOS" == "bdnos")
+  // 1. Exact normalized or compact match
   if (uNorm === cand.norm || (uCompact.length >= 2 && uCompact === cand.compact)) {
     return 1.0;
   }
 
-  // 2. Full-string typo match for reasonable lengths
+  // 2. Full-string typo match
   const maxLen = Math.max(uNorm.length, cand.norm.length);
   const minLen = Math.min(uNorm.length, cand.norm.length);
-  if (minLen >= 5) {
+  if (minLen >= 4) {
     const dist = levenshtein(uNorm, cand.norm);
-    const allowed = maxLen >= 15 ? 3 : maxLen >= 9 ? 2 : 1;
-    if (dist <= allowed && minLen / maxLen >= 0.72) {
-      return 0.96 - dist * 0.03;
+    const allowed = generous
+      ? maxLen >= 14
+        ? 4
+        : maxLen >= 8
+        ? 2
+        : 1
+      : maxLen >= 15
+      ? 3
+      : maxLen >= 9
+      ? 2
+      : 1;
+    if (dist <= allowed && minLen / maxLen >= (generous ? 0.66 : 0.72)) {
+      if (!STRUCTURAL_WORDS.has(uNorm) && !STRUCTURAL_WORDS.has(cand.norm)) {
+        return 0.96 - dist * 0.03;
+      }
     }
   }
 
@@ -550,48 +716,48 @@ function scoreAgainstCandidate(uNorm, uCompact, uTokens, cand, entry, flexible, 
   // 3. Single-token input
   if (uTokens.length === 1) {
     const ut = uTokens[0];
+    if (STRUCTURAL_WORDS.has(ut) || CONVERSATIONAL_FILLERS.has(ut)) return 0;
+
     if (cand.tokens.length === 1) {
-      const sim = tokenSimilar(ut, cand.tokens[0], flexible);
+      const sim = tokenSimilar(ut, cand.tokens[0], flexible, generous);
       if (flexible && sim < 1.0 && sim >= 0.78 && singleTokHits >= 3) {
         return 0.62;
       }
       return sim;
     }
 
-    // Pure digits alone (e.g. "6") or < 3 chars cannot unlock a multi-word card alone
     if (/^\d+$/.test(ut) || ut.length < 3) return 0;
-    if (STRUCTURAL_WORDS.has(ut)) return 0;
 
     if (flexible) {
       let best = 0;
       let matchedCandTok = null;
       for (const ct of cand.tokens) {
         if (STRUCTURAL_WORDS.has(ct)) continue;
-        const sim = tokenSimilar(ut, ct, true);
+        const sim = tokenSimilar(ut, ct, true, generous);
         if (sim > best) {
           best = sim;
           matchedCandTok = ct;
         }
       }
-      if (best >= 0.85 && matchedCandTok) {
+      if (best >= (generous ? 0.8 : 0.85) && matchedCandTok) {
         const df = Math.max(singleTokHits, getBoardDocFreq(ut, entry));
         const isShortAcronym = ut.length === 3 && SHORT_TURKISH_ROOTS.has(ut);
         if (ut.length === 3 && !isShortAcronym) {
-          // 3-letter words only match if exact acronym inside card and rare on board
           if (best < 1.0 || df > 2) return 0;
         }
         if (df === 1) {
-          // Uniquely identifies this single card on the board!
-          return 0.85 + Math.min(0.08, 0.08 / cand.tokens.length);
+          return best * 0.9 + Math.min(0.08, 0.08 / cand.tokens.length);
         }
         if (df === 2) {
-          // Shared by only 2 cards on this board; allow crisp match prioritizing shorter/more focused card
-          return cand.tokens.length <= 3 ? 0.83 : 0.79;
+          return (cand.tokens.length <= 3 ? 0.85 : 0.81) * best + 0.04;
         }
-        // Appears in 3+ cards on this board -> ambiguous nudge
-        return 0.6;
+        // Even if df >= 3 on fuzzy stem, an exact/synonym match (>=0.94) on a focused 2-3 word card still stands out
+        if (best >= 0.95 && cand.tokens.length <= 2 && singleTokHits <= 2) {
+          return 0.84;
+        }
+        return 0.61 * best;
       }
-      if (best >= 0.78) return 0.62;
+      if (best >= 0.75) return 0.62;
       return 0;
     }
 
@@ -600,7 +766,7 @@ function scoreAgainstCandidate(uNorm, uCompact, uTokens, cand, entry, flexible, 
       let best = 0;
       for (const ct of cand.tokens) {
         if (STRUCTURAL_WORDS.has(ct)) continue;
-        best = Math.max(best, tokenSimilar(ut, ct, false));
+        best = Math.max(best, tokenSimilar(ut, ct, false, false));
       }
       if (best >= 0.9) return cand.tokens.length <= 2 ? 0.84 : 0.79;
       if (best >= 0.8) return 0.65;
@@ -608,71 +774,105 @@ function scoreAgainstCandidate(uNorm, uCompact, uTokens, cand, entry, flexible, 
     return 0;
   }
 
-  // 4. Multi-token clinical phrase matching
+  // 4. Multi-token clinical phrase matching (noise-tolerant on conversational fillers!)
+  const coreUserTokens = generous
+    ? uTokens.filter((t) => !CONVERSATIONAL_FILLERS.has(t))
+    : uTokens;
+  const activeTokens = coreUserTokens.length > 0 ? coreUserTokens : uTokens;
+
   let matchedUser = 0;
+  let distinctiveMatches = 0;
+  let bestDistinctiveSim = 0;
+  let rarestDistinctiveDf = 99;
   const matchedCandIndices = new Set();
   const matchedUserTokens = [];
   let sumSim = 0;
 
-  for (const ut of uTokens) {
+  for (const ut of activeTokens) {
     let bestSim = 0;
     let bestIdx = -1;
     for (let j = 0; j < cand.tokens.length; j++) {
-      const sim = tokenSimilar(ut, cand.tokens[j], flexible);
+      const sim = tokenSimilar(ut, cand.tokens[j], flexible, generous);
       if (sim > bestSim) {
         bestSim = sim;
         bestIdx = j;
       }
     }
-    if (bestSim >= (flexible ? 0.8 : 0.82)) {
+    if (bestSim >= (generous ? 0.78 : flexible ? 0.8 : 0.82)) {
       matchedUser++;
       sumSim += bestSim;
       matchedUserTokens.push(ut);
-      if (bestIdx >= 0) matchedCandIndices.add(bestIdx);
+      if (bestIdx >= 0) {
+        matchedCandIndices.add(bestIdx);
+        const cTok = cand.tokens[bestIdx];
+        if (!STRUCTURAL_WORDS.has(cTok) && !CONVERSATIONAL_FILLERS.has(cTok) && !/^\d+$/.test(cTok)) {
+          distinctiveMatches++;
+          if (bestSim > bestDistinctiveSim) bestDistinctiveSim = bestSim;
+          rarestDistinctiveDf = Math.min(rarestDistinctiveDf, getBoardDocFreq(cTok, entry));
+        }
+      }
     }
   }
 
   if (matchedUser === 0) return 0;
 
-  const userPrecision = matchedUser / uTokens.length;
+  const userPrecision = matchedUser / activeTokens.length;
   const candRecall = matchedCandIndices.size / cand.tokens.length;
   const avgSim = sumSim / matchedUser;
 
   const isNumUnit = hasNumberUnitPair(matchedUserTokens);
-  const hasDistinctiveMatch =
-    isNumUnit ||
-    [...matchedCandIndices].some((idx) => !STRUCTURAL_WORDS.has(cand.tokens[idx]));
+  const hasDistinctiveMatch = isNumUnit || distinctiveMatches >= 1;
 
   if (!hasDistinctiveMatch && candRecall < 0.95) {
-    return Math.min(0.54, userPrecision * candRecall);
+    return Math.min(0.45, userPrecision * candRecall);
   }
 
-  // Strong full/high-coverage match (both strict & flexible)
+  // Strong full/high-coverage match
   if (userPrecision >= 0.75 && candRecall >= 0.6) {
     return Math.min(0.96, (0.5 * userPrecision + 0.5 * candRecall) * avgSim + 0.14);
   }
 
-  // Flexible concise clinical phrase match (e.g., "aile öyküsü", "7 gün", "6 yaş", "uyku azalması", "göz teması" on long cards)
+  // Flexible / Generous concise clinical phrase match (works even on 12-word canonical cards!)
   if (flexible) {
     if (userPrecision >= 0.85 && matchedUser >= 2 && hasDistinctiveMatch) {
-      return Math.min(0.94, (0.82 + 0.12 * candRecall) * avgSim);
+      return Math.min(0.94, (0.83 + 0.11 * candRecall) * avgSim);
+    }
+    // Generous: 2+ matched tokens even when candRecall is low on long cards or 1 conversational word missed
+    if (generous && matchedUser >= 2 && (distinctiveMatches >= 2 || isNumUnit) && userPrecision >= 0.5) {
+      return Math.min(0.9, (0.81 + 0.1 * userPrecision) * avgSim);
+    }
+    if (generous && matchedUser >= 2 && hasDistinctiveMatch && userPrecision >= 0.66) {
+      return Math.min(0.87, (0.79 + 0.1 * candRecall) * avgSim);
     }
     if (userPrecision >= 0.65 && matchedUser >= 2 && hasDistinctiveMatch && candRecall >= 0.3) {
       return Math.min(0.88, (0.79 + 0.1 * candRecall) * avgSim);
+    }
+    // Generous single-anchor rescue inside multi-word student phrase ("kayser halkası gözde", "parasetamol karaciğer hasarı")
+    if (
+      generous &&
+      distinctiveMatches >= 1 &&
+      bestDistinctiveSim >= 0.85 &&
+      rarestDistinctiveDf === 1 &&
+      activeTokens.length <= 5
+    ) {
+      return 0.76 * bestDistinctiveSim + 0.08;
     }
   }
 
   if (matchedUser >= 2 && userPrecision >= 0.8 && candRecall >= 0.5) {
     return 0.82 * avgSim;
   }
-  if (userPrecision >= 0.55 && (candRecall >= 0.35 || matchedUser >= 1)) {
-    return 0.62 * avgSim; // near-miss nudge
+  if (hasDistinctiveMatch && userPrecision >= (generous ? 0.45 : 0.55) && (candRecall >= 0.25 || matchedUser >= 1)) {
+    return 0.64 * avgSim;
   }
   return 0;
 }
 
 export function matchAnswer(rawInput, preparedItems, foundSet, options = {}) {
-  const flexible = options.flexible !== false;
+  const mode = options.mode || (options.flexible === false ? "strict" : "generous");
+  const flexible = mode !== "strict" && options.flexible !== false;
+  const generous = mode === "generous" && flexible;
+
   const uNorm = normalizeText(rawInput);
   if (!uNorm || uNorm.length < 2) {
     return { status: "empty" };
@@ -683,19 +883,28 @@ export function matchAnswer(rawInput, preparedItems, foundSet, options = {}) {
     return { status: "miss" };
   }
 
+  // Guard: a single structural/conversational filler word alone ("bozukluk", "tedavi", "çocuk", "önerilir") never matches
+  if (
+    uTokens.length === 1 &&
+    (STRUCTURAL_WORDS.has(uTokens[0]) || CONVERSATIONAL_FILLERS.has(uTokens[0]) || /^\d+$/.test(uTokens[0]))
+  ) {
+    return { status: "miss" };
+  }
+
   const singleTokHits =
     flexible && uTokens.length === 1 && uTokens[0].length >= 3 && !STRUCTURAL_WORDS.has(uTokens[0])
-      ? countSingleTokenBoardHits(uTokens[0], preparedItems)
+      ? countSingleTokenBoardHits(uTokens[0], preparedItems, generous)
       : 1;
 
   let bestUnfound = { score: 0, item: null };
+  let secondUnfoundScore = 0;
   let bestFound = { score: 0, item: null };
   const closeUnfoundItems = [];
 
   for (const entry of preparedItems) {
     let itemBest = 0;
     for (const cand of entry.candidates) {
-      const s = scoreAgainstCandidate(uNorm, uCompact, uTokens, cand, entry, flexible, singleTokHits);
+      const s = scoreAgainstCandidate(uNorm, uCompact, uTokens, cand, entry, flexible, generous, singleTokHits);
       if (s > itemBest) itemBest = s;
       if (itemBest === 1.0) break;
     }
@@ -705,71 +914,119 @@ export function matchAnswer(rawInput, preparedItems, foundSet, options = {}) {
           bestFound = { score: itemBest, item: entry.item };
         }
       } else {
-        if (itemBest >= 0.55) {
+        if (itemBest >= 0.54) {
           closeUnfoundItems.push({ item: entry.item, score: itemBest });
         }
         if (itemBest > bestUnfound.score) {
+          secondUnfoundScore = bestUnfound.score;
           bestUnfound = { score: itemBest, item: entry.item };
+        } else if (itemBest > secondUnfoundScore) {
+          secondUnfoundScore = itemBest;
         }
       }
     }
   }
 
-  if (bestFound.score >= 0.96 && bestUnfound.score < 0.92) {
+  if (bestFound.score >= 0.94 && bestUnfound.score < 0.9) {
     return { status: "already", item: bestFound.item, score: bestFound.score };
   }
   if (bestUnfound.score >= 0.78) {
     return { status: "match", item: bestUnfound.item, score: bestUnfound.score };
   }
-  if (bestFound.score >= 0.78) {
+  if (bestFound.score >= 0.78 && bestUnfound.score < 0.72) {
     return { status: "already", item: bestFound.item, score: bestFound.score };
   }
 
-  // Secondary Tier (Learning Mode): Board-unique clinical pearl in item.alinti
-  if (flexible && preparedItems.length > 1) {
+  // Hoşgörülü Yakın Kabul ("cevaba yaklaşsa bile yeter"):
+  // If an unfound card is a clear, unambiguous close winner (not competing with an already-found card), accept it!
+  if (
+    generous &&
+    bestUnfound.score >= 0.56 &&
+    bestFound.score < 0.75 &&
+    (closeUnfoundItems.length === 1 || bestUnfound.score - secondUnfoundScore >= 0.09)
+  ) {
+    return {
+      status: "match",
+      item: bestUnfound.item,
+      score: bestUnfound.score,
+      matchedVia: "close",
+    };
+  }
+
+  // Secondary Tier: Board-unique clinical pearl / descriptive concept in item.alinti
+  if (flexible && preparedItems.length >= 1) {
     const clinTokens = uTokens.filter(
-      (t) => t.length >= 5 && !/^\d+$/.test(t) && !QUOTE_STOPWORDS.has(t)
+      (t) =>
+        !/^\d+$/.test(t) &&
+        !QUOTE_STOPWORDS.has(t) &&
+        (t.length >= 4 || SHORT_TURKISH_ROOTS.has(t))
     );
     if (clinTokens.length >= 1) {
-      const quoteHitsAll = [];
-      const quoteHitsUnfound = [];
+      const scoredQuoteHits = [];
       for (const entry of preparedItems) {
         const pool = [...entry.primaryTokens, ...entry.quoteTokens];
         let matched = 0;
+        let simSum = 0;
         for (const ut of clinTokens) {
-          if (pool.some((pt) => tokenSimilar(ut, pt, true) >= 0.88)) {
+          let bestTokSim = 0;
+          for (const pt of pool) {
+            const s = tokenSimilar(ut, pt, true, generous);
+            if (s > bestTokSim) bestTokSim = s;
+          }
+          if (bestTokSim >= (generous ? 0.84 : 0.88)) {
             matched++;
+            simSum += bestTokSim;
           }
         }
-        if (matched === clinTokens.length) {
-          quoteHitsAll.push(entry.item);
-          if (!foundSet.has(entry.item.id)) quoteHitsUnfound.push(entry.item);
+        const needed =
+          generous && clinTokens.length >= 3 ? Math.ceil(clinTokens.length * 0.66) : clinTokens.length;
+        if (matched >= needed) {
+          scoredQuoteHits.push({
+            item: entry.item,
+            matched,
+            avgSim: simSum / matched,
+            isFound: foundSet.has(entry.item.id),
+          });
         }
       }
-      if (quoteHitsAll.length === 1) {
-        const target = quoteHitsAll[0];
-        if (foundSet.has(target.id)) {
-          return { status: "already", item: target, score: 0.8 };
+
+      scoredQuoteHits.sort((a, b) => b.matched - a.matched || b.avgSim - a.avgSim);
+
+      if (scoredQuoteHits.length === 1) {
+        const target = scoredQuoteHits[0];
+        if (target.isFound) {
+          return { status: "already", item: target.item, score: 0.8 };
         }
-        return { status: "match", item: target, score: 0.8, matchedVia: "concept" };
+        return { status: "match", item: target.item, score: 0.8, matchedVia: "concept" };
       }
-      if (quoteHitsUnfound.length >= 2 && quoteHitsUnfound.length <= 5 && bestUnfound.score < 0.55) {
+      if (
+        generous &&
+        scoredQuoteHits.length >= 2 &&
+        scoredQuoteHits[0].matched > scoredQuoteHits[1].matched &&
+        !scoredQuoteHits[0].isFound
+      ) {
+        return { status: "match", item: scoredQuoteHits[0].item, score: 0.79, matchedVia: "concept" };
+      }
+
+      const unfoundQuoteHits = scoredQuoteHits.filter((x) => !x.isFound).map((x) => x.item);
+      if (unfoundQuoteHits.length >= 2 && unfoundQuoteHits.length <= 5 && bestUnfound.score < 0.54) {
         return {
           status: "ambiguous",
-          item: quoteHitsUnfound[0],
-          items: quoteHitsUnfound,
-          count: quoteHitsUnfound.length,
+          item: unfoundQuoteHits[0],
+          items: unfoundQuoteHits,
+          count: unfoundQuoteHits.length,
           score: 0.6,
         };
       }
     }
   }
 
-  if (bestUnfound.score >= 0.55) {
+  if (bestUnfound.score >= 0.54) {
+    closeUnfoundItems.sort((a, b) => b.score - a.score);
     if (closeUnfoundItems.length >= 2) {
       return {
         status: "ambiguous",
-        item: bestUnfound.item,
+        item: closeUnfoundItems[0].item,
         items: closeUnfoundItems.map((x) => x.item),
         count: closeUnfoundItems.length,
         score: bestUnfound.score,
@@ -781,7 +1038,6 @@ export function matchAnswer(rawInput, preparedItems, foundSet, options = {}) {
 }
 
 export function buildMaskedHint(yanit) {
-  // Show first 2-3 letters of each meaningful word, mask the rest
   return yanit
     .split(/(\s+)/)
     .map((part) => {
@@ -846,7 +1102,6 @@ export function getShortestKeywordHint(item, preparedBoard = null) {
     const t = String(a || "").trim();
     if (t.length >= 2) pool.push(t);
   }
-  // Also consider concise parenthetical or head segments of yanit
   if (item.yanit) {
     for (const m of item.yanit.matchAll(/\(([^)]+)\)/g)) {
       const inner = m[1].split(/[—–:;]/)[0].trim();
@@ -864,7 +1119,7 @@ export function getShortestKeywordHint(item, preparedBoard = null) {
     seen.add(key);
     if (cand.length >= (item.yanit || "").length - 3) continue;
     if (preparedBoard) {
-      const r = matchAnswer(cand, preparedBoard, new Set());
+      const r = matchAnswer(cand, preparedBoard, new Set(), { mode: "balanced" });
       if (r.status !== "match" || r.item?.id !== item.id) continue;
     }
     return cand;

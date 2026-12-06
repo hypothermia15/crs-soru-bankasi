@@ -27,7 +27,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,500;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=12" />
+  <link rel="stylesheet" href="css/styles.css?v=13" />
 </head>
 <body>
   <header class="site-header">
@@ -238,10 +238,12 @@
           <button type="button" class="btn btn-ghost btn-sm fav-play-btn" id="btn-fav-board" title="Bu panoyu kişisel çalışma listenize ekleyin / çıkarın">☆ Favori</button>
         </div>
         <div class="play-topbar-right">
-          <label class="timer-toggle" title="Kısa klinik kökler, 4+ harfli ön ekler, kısaltmalar ve panoda tekil anahtar kelimeleri kabul et">
-            <input type="checkbox" id="toggle-flexible" checked />
-            <span>Esnek kabul</span>
-          </label>
+          <select id="select-match-mode" class="select-input match-mode-select" aria-label="Yanıt kabul hassasiyeti" title="Yanıtları ne kadar hoşgörülü kabul edeceğini seçin">
+            <option value="generous" selected>Kabul: Yakın Yeter ★</option>
+            <option value="balanced">Kabul: Dengeli</option>
+            <option value="strict">Kabul: Tam Terim</option>
+          </select>
+          <input type="checkbox" id="toggle-flexible" class="hidden" checked aria-hidden="true" />
           <label class="timer-toggle" title="Ders veya asistan seminerinde projeksiyon ve kartlara tıklayarak açma modu">
             <input type="checkbox" id="toggle-seminar" />
             <span>Seminer Modu</span>
@@ -307,7 +309,7 @@
               type="text"
               id="recall-input"
               class="recall-input"
-              placeholder="Kısa kök, kısaltma veya virgülle çoklu terim yazın… (ör. uyku, 7 gün, BDT, klozapin)"
+              placeholder="Cevaba yaklaşmanız, kök/kısaltma veya kendi ifadenizle yazmanız yeter… (ör. uyku, 7 gün, NAC)"
               autocomplete="off"
               spellcheck="false"
             />
@@ -315,7 +317,7 @@
           </div>
           <div class="recall-toolbar">
             <div class="feedback-line" id="recall-feedback" aria-live="polite">
-              Kısa klinik kökler, kısaltmalar (BDT, SSRI, 7 gün), Türkçe/İngilizce eş anlamlılar ve virgülle çoklu giriş kabul edilir. Odaklanmak için <kbd>/</kbd> tuşuna basın.
+              Cevaba yaklaşmanız yeterlidir: kısa kökler, kısaltmalar, yazım hataları, günlük klinik ifadeler ve virgülle çoklu giriş kabul edilir (<kbd>/</kbd> ile odaklanın).
             </div>
             <div class="recall-tools">
               <button type="button" class="btn btn-study btn-sm" id="btn-study-preview" title="Puan kaybetmeden önce maddeleri ve kısa yazım anahtarlarını incele, sonra gizleyip kendini sına">📖 Önce Çalış</button>
@@ -550,7 +552,7 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <div>
-        <strong>ÇRS Soru Bankası v6.0</strong> — Doç. Dr. Miraç Barış Usta (<a href="https://github.com/hypothermia15" target="_blank" rel="noopener noreferrer">hypothermia15</a>) · <a href="https://miracbarisusta.com/rehberler/">Tüm Rehberler</a>
+        <strong>ÇRS Soru Bankası v6.1</strong> — Doç. Dr. Miraç Barış Usta (<a href="https://github.com/hypothermia15" target="_blank" rel="noopener noreferrer">hypothermia15</a>) · <a href="https://miracbarisusta.com/rehberler/">Tüm Rehberler</a>
       </div>
       <p class="disclaimer">
         Bu araç tıp öğrencileri, çocuk ve ergen psikiyatrisi asistanları ve hekimler için <strong>eğitim ve öz-değerlendirme</strong> amacıyla hazırlanmıştır; klinik tanı veya tedavi kararlarının yerine geçmez. Çevrimdışı PWA olarak çalışır; tüm ilerleme verileri yalnızca kendi tarayıcınızda (<code>localStorage</code>) saklanır.
@@ -558,6 +560,6 @@
     </div>
   </footer>
 
-  <script type="module" src="js/app.js?v=12"></script>
+  <script type="module" src="js/app.js?v=13"></script>
 </body>
 </html>

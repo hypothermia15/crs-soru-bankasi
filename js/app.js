@@ -1344,7 +1344,7 @@ function openBoard(boardId, opts = {}) {
   $("recall-input").disabled = false;
   $("finish-banner").classList.add("hidden");
   setFeedback(
-    "Kısa klinik kökler, kısaltmalar (BDT, SSRI, 7 gün), Türkçe/İngilizce eş anlamlılar ve virgülle çoklu giriş kabul edilir. Odaklanmak için / tuşuna basın.",
+    "Cevaba yaklaşmanız yeterlidir: kısa kökler, kısaltmalar, yazım hataları, günlük klinik ifadeler ve virgülle çoklu giriş kabul edilir (/ ile odaklanın).",
     ""
   );
 
@@ -1565,14 +1565,21 @@ function renderPlayState() {
         footHtml = `<div class="slot-foot"><span>${esc(it.kaynakTuru)}</span><span class="seminar-tap-hint">Tıkla &amp; Aç</span></div>`;
       } else {
         const closeTag = isClose ? `<span class="close-pill">Yaklaştınız!</span>` : `<span>${esc(it.kaynakTuru)}</span>`;
+        const pickBtnHtml =
+          isClose && !EXAM.active
+            ? `<button type="button" class="slot-pick-btn" data-pick-candidate="${esc(it.id)}" title="Kastettiğiniz madde buysa yeniden yazmadan tek tıkla açın">✓ Bunu Kastettim</button>`
+            : "";
         const hintBtnHtml =
-          hintLevel < 3
+          !isClose && hintLevel < 3
             ? `<button type="button" class="slot-hint-btn" data-card-hint="${esc(it.id)}" title="Aşamalı güvenli ipucu aç">İpucu (${hintLevel}/3)</button>`
-            : `<span class="slot-hint-max">3/3</span>`;
-        const learnBtnHtml = !EXAM.active
-          ? `<button type="button" class="slot-learn-btn" data-learn-card="${esc(it.id)}" title="Diğer kartları bozmadan yalnızca bu kartı aç ve öğren">Öğren</button>`
-          : "";
-        footHtml = `<div class="slot-foot">${closeTag}<span class="slot-actions">${hintBtnHtml}${learnBtnHtml}</span></div>`;
+            : !isClose
+            ? `<span class="slot-hint-max">3/3</span>`
+            : "";
+        const learnBtnHtml =
+          !EXAM.active && !isClose
+            ? `<button type="button" class="slot-learn-btn" data-learn-card="${esc(it.id)}" title="Diğer kartları bozmadan yalnızca bu kartı aç ve öğren">Öğren</button>`
+            : "";
+        footHtml = `<div class="slot-foot">${closeTag}<span class="slot-actions">${pickBtnHtml}${hintBtnHtml}${learnBtnHtml}</span></div>`;
       }
 
       return `
@@ -1659,6 +1666,28 @@ function recordFoundItem(item) {
   }
 }
 
+function getActiveMatchOpts() {
+  const mode = STATE.matchMode || (STATE.flexibleMatch === false ? "strict" : "generous");
+  return { mode, flexible: mode !== "strict" };
+}
+
+function confirmCandidatePick(itemId) {
+  if (PLAY.revealedAll) return;
+  const item = ITEMS_BY_ID.get(itemId);
+  if (!item || PLAY.foundIds.has(itemId)) return;
+  PLAY.closeHintIds.clear();
+  recordFoundItem(item);
+  touchActivity(STATE, 1);
+  persistBoardProgress(EXAM.active);
+  const input = $("recall-input");
+  if (input) {
+    input.value = "";
+    input.focus();
+  }
+  setFeedback(`✓ Yakın yanıt kabul edildi! "${item.yanit}" (${item.kademe}, +${item.points} puan)`, "ok");
+  renderPlayState();
+}
+
 function getAlreadyOpenedSet() {
   return new Set([...PLAY.foundIds, ...PLAY.learnedIds]);
 }
@@ -1675,7 +1704,7 @@ function handleRecallSubmit(e) {
     syncStudyPreviewUI();
   }
 
-  const matchOpts = { flexible: STATE.flexibleMatch !== false };
+  const matchOpts = getActiveMatchOpts();
 
   // 1. Try whole phrase first (protects answers that naturally include punctuation)
   const fullRes = matchAnswer(raw, PLAY.prepared, getAlreadyOpenedSet(), matchOpts);
@@ -1686,7 +1715,9 @@ function handleRecallSubmit(e) {
     persistBoardProgress(EXAM.active);
     input.value = "";
     const prefix =
-      fullRes.matchedVia === "concept"
+      fullRes.matchedVia === "close"
+        ? `✓ Yakın yanıt kabul edildi! "${fullRes.item.yanit}"`
+        : fullRes.matchedVia === "concept"
         ? `✓ Doğru klinik kavram! Ana başlık: "${fullRes.item.yanit}"`
         : `✓ Doğru! "${fullRes.item.yanit}"`;
     setFeedback(`${prefix} (${fullRes.item.kademe}, +${fullRes.item.points} puan)`, "ok");
@@ -1760,21 +1791,37 @@ function handleRecallSubmit(e) {
     setFeedback(`Bu madde zaten açıldı: "${fullRes.item.yanit}". Farklı bir madde deneyin.`, "warn");
     input.select();
   } else if (fullRes.status === "ambiguous") {
+    const cands = (fullRes.items || []).slice(0, 4);
     PLAY.closeHintIds = new Set((fullRes.items || []).map((x) => x.id));
-    setFeedback(
-      `"${raw}" bu panoda ${fullRes.count} gizli kartta geçiyor (vurgulandı) — ayırt etmek için bir kelime daha ekleyin.`,
-      "warn"
-    );
+    if (!EXAM.active && cands.length > 0) {
+      const board = BOARDS_BY_ID.get(PLAY.boardId);
+      const chipsHtml = cands
+        .map((c) => {
+          const idx = board ? board.items.findIndex((x) => x.id === c.id) + 1 : "";
+          const shortPreview = truncateText(buildMaskedHint(c.yanit), 30);
+          return `<button type="button" class="inline-fb-btn inline-pick-chip" data-pick-candidate="${esc(c.id)}">#${idx} ${esc(shortPreview)}</button>`;
+        })
+        .join(" ");
+      setFeedbackHtml(
+        `"${esc(raw)}" ${fullRes.count} kartla ilişkili — yeniden yazmadan kastettiğinizi seçin: ${chipsHtml}`,
+        "warn"
+      );
+    } else {
+      setFeedback(
+        `"${raw}" bu panoda ${fullRes.count} gizli kartta geçiyor (vurgulandı) — ayırt etmek için bir kelime daha ekleyin.`,
+        "warn"
+      );
+    }
     renderPlayState();
   } else if (fullRes.status === "close") {
     const item = fullRes.item;
     PLAY.closeHintIds = new Set([item.id]);
     const masked = esc(buildMaskedHint(item.yanit));
-    const learnBtn = !EXAM.active
-      ? ` <button type="button" class="inline-fb-btn" data-fb-learn="${esc(item.id)}">Öğren (Aç)</button>`
+    const pickBtn = !EXAM.active
+      ? ` <button type="button" class="inline-fb-btn inline-pick-chip" data-pick-candidate="${esc(item.id)}">✓ Bunu Kastettim (Aç)</button>`
       : "";
     setFeedbackHtml(
-      `Çok yaklaştınız (${esc(item.kademe)})! Baş harfler: <code>${masked}</code> <button type="button" class="inline-fb-btn" data-fb-hint="${esc(item.id)}">Alıntı İpucu</button>${learnBtn}`,
+      `Çok yaklaştınız (${esc(item.kademe)})! Baş harfler: <code>${masked}</code>${pickBtn} <button type="button" class="inline-fb-btn" data-fb-hint="${esc(item.id)}">Alıntı İpucu</button>`,
       "warn"
     );
     renderPlayState();
@@ -2500,10 +2547,14 @@ function renderSrsStage() {
       const val = ($("srs-recall-input").value || "").trim();
       if (!val) return;
       const singlePrepared = prepareBoardMatcher([item]);
-      const res = matchAnswer(val, singlePrepared, new Set(), { flexible: STATE.flexibleMatch !== false });
-      if (res.status === "match") {
+      const mOpts = getActiveMatchOpts();
+      const res = matchAnswer(val, singlePrepared, new Set(), mOpts);
+      if (res.status === "match" || (mOpts.mode !== "strict" && res.status === "close")) {
         SRS_SESSION.flipped = true;
-        SRS_SESSION.typedStatus = { kind: "ok", msg: "✓ Tam isabet!" };
+        SRS_SESSION.typedStatus = {
+          kind: "ok",
+          msg: res.matchedVia === "close" || res.status === "close" ? "✓ Yakın yanıt kabul edildi!" : "✓ Tam isabet!",
+        };
         toast("✓ Doğru hatırladınız!");
         renderSrsStage();
       } else if (res.status === "close") {
@@ -2959,8 +3010,14 @@ function handleHashRoute() {
 async function init() {
   applyTheme(STATE.theme || "light");
   applyFontScale(STATE.fontScale || 1);
+  if (!STATE.matchMode) {
+    STATE.matchMode = STATE.flexibleMatch === false ? "strict" : "generous";
+  }
+  if ($("select-match-mode")) {
+    $("select-match-mode").value = STATE.matchMode;
+  }
   if ($("toggle-flexible")) {
-    $("toggle-flexible").checked = STATE.flexibleMatch !== false;
+    $("toggle-flexible").checked = STATE.matchMode !== "strict";
   }
 
   if (
@@ -3327,14 +3384,26 @@ function bindEvents() {
     openBoard(PLAY.boardId);
     toast("Pano ilerlemesi sıfırlandı.");
   });
+  if ($("select-match-mode")) {
+    $("select-match-mode").addEventListener("change", (e) => {
+      const val = e.target.value;
+      STATE.matchMode = val === "strict" || val === "balanced" ? val : "generous";
+      STATE.flexibleMatch = STATE.matchMode !== "strict";
+      saveState(STATE);
+      const msg =
+        STATE.matchMode === "generous"
+          ? "Hoşgörülü kabul açık: cevaba yaklaşmanız, kök veya kendi cümlenizle yazmanız yeterlidir."
+          : STATE.matchMode === "balanced"
+          ? "Dengeli kabul açık: kısa klinik kökler ve kısaltmalar kabul edilir."
+          : "Tam terim kipi açık: sınav pratiği için daha tam klinik ifade gerekir.";
+      toast(msg);
+    });
+  }
   $("toggle-flexible").addEventListener("change", (e) => {
     STATE.flexibleMatch = e.target.checked;
+    STATE.matchMode = e.target.checked ? "generous" : "strict";
+    if ($("select-match-mode")) $("select-match-mode").value = STATE.matchMode;
     saveState(STATE);
-    toast(
-      STATE.flexibleMatch
-        ? "Esnek kabul açık: kısa kökler, kısaltmalar ve tekil terimler kabul edilir."
-        : "Sıkı eşleşme açık: daha tam klinik ifade gerekir."
-    );
   });
   $("toggle-seminar").addEventListener("change", (e) => {
     setSeminarMode(e.target.checked);
@@ -3426,6 +3495,11 @@ function bindEvents() {
   });
 
   $("recall-feedback").addEventListener("click", (e) => {
+    const pickBtn = e.target.closest("[data-pick-candidate]");
+    if (pickBtn) {
+      confirmCandidatePick(pickBtn.dataset.pickCandidate);
+      return;
+    }
     const hBtn = e.target.closest("[data-fb-hint]");
     if (hBtn) {
       const id = hBtn.dataset.fbHint;
@@ -3440,6 +3514,12 @@ function bindEvents() {
   });
 
   $("cards-board").addEventListener("click", (e) => {
+    const pickBtn = e.target.closest("[data-pick-candidate]");
+    if (pickBtn) {
+      e.stopPropagation();
+      confirmCandidatePick(pickBtn.dataset.pickCandidate);
+      return;
+    }
     const srsBtn = e.target.closest("[data-card-srs]");
     if (srsBtn) {
       e.stopPropagation();
